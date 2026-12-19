@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Santa Claus Seleccionador — Amigo Secreto 3D</title>
+  <title>Brusito Navideño</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -601,12 +601,17 @@ $$;</pre>
     function applyRemoteRecord(record) {
       if (!record || record.id !== STORE_ROW_ID) return;
       if (isSavingToSupabase || pendingSaveTimer || Date.now() - lastLocalSaveAt < 1800) return;
+      // Mientras el panel del organizador está abierto, no aplicar cambios remotos al DOM:
+      // eso destruía los inputs y hacía que la edición "se cerrara sola".
+      if (adminLoggedIn) return;
       if (record.admin_auth) adminAuth = record.admin_auth;
       if (record.app_state && Array.isArray(record.app_state.participants)) {
         appState = Object.assign(appState, record.app_state);
+        if (record.app_state.issuedPins && typeof record.app_state.issuedPins === 'object') {
+          Object.assign(tempIssuedPins, record.app_state.issuedPins);
+        }
         rebuildInteractables();
         updateDrawBadge();
-        if (adminLoggedIn) renderAdminDashboard();
       }
     }
 
@@ -733,6 +738,7 @@ $$;</pre>
       forcedAssignments: {},
       assignments: {},
       wishlists: {},
+      issuedPins: {},
       drawCompleted: false,
       thinkingSeconds: 3,
       danceSeconds: 5
@@ -780,6 +786,8 @@ $$;</pre>
           if (row.admin_auth) adminAuth = row.admin_auth;
           if (row.app_state && Array.isArray(row.app_state.participants)) {
             appState = Object.assign(appState, row.app_state);
+            if (!appState.issuedPins) appState.issuedPins = {};
+            Object.assign(tempIssuedPins, appState.issuedPins);
             return;
           }
         }
@@ -878,11 +886,13 @@ $$;</pre>
         return false;
       }
 
-      // Generar PINs de 4 dígitos nuevos (solo hash en estado, PIN temporal en memoria para wa.me)
+      // Generar PINs de 4 dígitos nuevos (hash + issuedPins para WhatsApp del organizador)
+      if (!appState.issuedPins) appState.issuedPins = {};
       for (const p of appState.participants) {
         const pin4 = genPin4();
         p.pinHash = await sha256(pin4);
         tempIssuedPins[p.id] = pin4;
+        appState.issuedPins[p.id] = pin4;
       }
 
       appState.assignments = assigned;
@@ -1438,7 +1448,7 @@ $$;</pre>
       scene.add(tree);
     }
 
-    // Santa Claus inspirado en la imagen de referencia (tierno, expresivo, brazos abiertos y SIEMPRE feliz)
+    // Santa Claus extra tierno: proporciones suaves, ojos grandes, mejillas rosadas, barba esponjosa, sonrisa permanente
     function buildSantaClaus() {
       santaGroup = new THREE.Group();
       santaGroup.position.set(-2.55, 0, 1.85);
@@ -1446,183 +1456,195 @@ $$;</pre>
       santaGroup.userData = { type: 'santa' };
 
       const velvetMat = new THREE.MeshStandardMaterial({ map: createVelvetTexture(), roughness: 0.62 });
-      const furMat = new THREE.MeshStandardMaterial({ map: createFurTexture('#f9f4ea'), roughness: 0.92 });
+      const furMat = new THREE.MeshStandardMaterial({ map: createFurTexture('#fffaf0'), roughness: 0.95 });
       const beardMat = new THREE.MeshStandardMaterial({
         color: '#ffffff',
-        emissive: '#fff8ec',
-        emissiveIntensity: 0.45,
-        roughness: 0.78
+        emissive: '#fff6e8',
+        emissiveIntensity: 0.55,
+        roughness: 0.82
       });
-      const skinMat = new THREE.MeshStandardMaterial({ color: '#f8cbb0', roughness: 0.68 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: '#ffd4bc', roughness: 0.72 });
       const goldMat = new THREE.MeshStandardMaterial({ color: '#f3d27a', metalness: 0.65, roughness: 0.25 });
       const bootMat = new THREE.MeshStandardMaterial({ color: '#2b1b17', roughness: 0.42 });
+      const mittenMat = new THREE.MeshStandardMaterial({ color: '#f5e6c8', roughness: 0.9 });
 
-      // Abrigo / cuerpo redondeado
-      const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.84, 1.48, 24), velvetMat);
-      coat.position.y = 0.92;
+      // Cuerpo más redondito y acogedor (estilo muñeco)
+      const coat = new THREE.Mesh(new THREE.SphereGeometry(0.78, 28, 24), velvetMat);
+      coat.scale.set(1.05, 1.18, 0.95);
+      coat.position.y = 0.95;
       coat.castShadow = true;
       santaGroup.add(coat);
 
-      // Borde inferior blanco esponjoso
-      const hemFur = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.14, 14, 28), furMat);
+      // Barriguita suave delante
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), velvetMat);
+      belly.position.set(0, 0.85, 0.52);
+      santaGroup.add(belly);
+
+      // Borde inferior blanco extra esponjoso
+      const hemFur = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.16, 14, 32), furMat);
       hemFur.rotation.x = Math.PI / 2;
-      hemFur.position.y = 0.34;
+      hemFur.position.y = 0.32;
       santaGroup.add(hemFur);
+      const hemFur2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 12, 28), furMat);
+      hemFur2.rotation.x = Math.PI / 2;
+      hemFur2.position.y = 0.38;
+      santaGroup.add(hemFur2);
 
-      // Cinturón y hebilla dorada cuadrada estilo ilustración
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.73, 0.21, 24), bootMat);
-      belt.position.y = 0.9;
+      // Cinturón y hebilla dorada
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.78, 0.2, 24), bootMat);
+      belt.position.y = 0.88;
       santaGroup.add(belt);
-      const buckleOuter = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.14), goldMat);
-      buckleOuter.position.set(0, 0.9, 0.69);
-      const buckleInner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.16), bootMat);
-      buckleInner.position.set(0, 0.9, 0.7);
-      const buckleTongue = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.17), goldMat);
-      buckleTongue.position.set(0, 0.9, 0.7);
-      santaGroup.add(buckleOuter, buckleInner, buckleTongue);
+      const buckleOuter = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.14), goldMat);
+      buckleOuter.position.set(0, 0.88, 0.72);
+      const buckleInner = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), bootMat);
+      buckleInner.position.set(0, 0.88, 0.73);
+      santaGroup.add(buckleOuter, buckleInner);
 
-      // Botas
-      [-0.31, 0.31].forEach(x => {
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.44), bootMat);
-        boot.position.set(x, 0.13, 0.08);
+      // Botas gorditas
+      [-0.3, 0.3].forEach(x => {
+        const boot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), bootMat);
+        boot.scale.set(1.1, 0.7, 1.4);
+        boot.position.set(x, 0.14, 0.12);
         boot.castShadow = true;
         santaGroup.add(boot);
       });
 
-      // Brazos abiertos en señal de bienvenida (como en la imagen)
+      // Brazos abiertos en abrazo de bienvenida
       santaLeftArm = new THREE.Group();
-      santaLeftArm.position.set(-0.68, 1.42, 0);
-      const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 12), velvetMat);
-      lSleeve.rotation.z = 1.05;
-      lSleeve.position.set(-0.28, 0.12, 0.04);
-      const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.165, 16, 28), beardMat);
-      lCuff.position.set(-0.54, 0.26, 0.09);
-      lCuff.rotation.y = 0.78;
-      lCuff.rotation.x = 0.28;
-      const lCuffPuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), beardMat);
-      lCuffPuff.position.set(-0.57, 0.28, 0.16);
-      const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
-      lGlove.position.set(-0.72, 0.38, 0.11);
-      santaLeftArm.add(lSleeve, lCuff, lCuffPuff, lGlove);
+      santaLeftArm.position.set(-0.62, 1.35, 0.05);
+      const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.36, 8, 12), velvetMat);
+      lSleeve.rotation.z = 1.15;
+      lSleeve.position.set(-0.3, 0.1, 0.06);
+      const lCuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), furMat);
+      lCuff.position.set(-0.58, 0.24, 0.12);
+      const lMitten = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), mittenMat);
+      lMitten.position.set(-0.74, 0.32, 0.14);
+      santaLeftArm.add(lSleeve, lCuff, lMitten);
       santaGroup.add(santaLeftArm);
 
       santaRightArm = new THREE.Group();
-      santaRightArm.position.set(0.68, 1.42, 0);
-      const rSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 12), velvetMat);
-      rSleeve.rotation.z = -1.05;
-      rSleeve.position.set(0.28, 0.12, 0.04);
-      const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.165, 16, 28), beardMat);
-      rCuff.position.set(0.54, 0.26, 0.09);
-      rCuff.rotation.y = -0.78;
-      rCuff.rotation.x = 0.28;
-      const rCuffPuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), beardMat);
-      rCuffPuff.position.set(0.57, 0.28, 0.16);
-      const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
-      rGlove.position.set(0.72, 0.38, 0.11);
-      santaRightArm.add(rSleeve, rCuff, rCuffPuff, rGlove);
+      santaRightArm.position.set(0.62, 1.35, 0.05);
+      const rSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.36, 8, 12), velvetMat);
+      rSleeve.rotation.z = -1.15;
+      rSleeve.position.set(0.3, 0.1, 0.06);
+      const rCuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), furMat);
+      rCuff.position.set(0.58, 0.24, 0.12);
+      const rMitten = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 14), mittenMat);
+      rMitten.position.set(0.74, 0.32, 0.14);
+      santaRightArm.add(rSleeve, rCuff, rMitten);
       santaGroup.add(santaRightArm);
 
-      // Cabeza + Ojos grandes brillantes + Cejas blancas + Nariz cereza + Bigote rizado + Boca feliz
+      // Cabeza más grande y redonda (estilo caricatura tierna)
       santaHeadGroup = new THREE.Group();
-      santaHeadGroup.position.set(0, 2.04, 0);
+      santaHeadGroup.position.set(0, 2.0, 0);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.49, 26, 26), skinMat);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 28, 28), skinMat);
       head.castShadow = true;
       santaHeadGroup.add(head);
 
-      // Cejas blancas esponjosas
+      // Cejas blancas suaves y arqueadas
       [-0.2, 0.2].forEach(x => {
-        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.11, 6, 10), furMat);
-        brow.rotation.z = Math.PI / 2 + (x < 0 ? 0.18 : -0.18);
-        brow.position.set(x, 0.22, 0.42);
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.13, 6, 10), furMat);
+        brow.rotation.z = Math.PI / 2 + (x < 0 ? 0.22 : -0.22);
+        brow.position.set(x, 0.24, 0.48);
         santaHeadGroup.add(brow);
       });
 
-      // Mejillas rosadas tiernas
-      const cheekMat = new THREE.MeshBasicMaterial({ color: '#ff6b81', transparent: true, opacity: 0.72 });
-      [-0.31, 0.31].forEach(x => {
-        const ch = new THREE.Mesh(new THREE.CircleGeometry(0.105, 18), cheekMat);
-        ch.position.set(x, -0.02, 0.41);
+      // Mejillas súper rosadas y grandes
+      const cheekMat = new THREE.MeshBasicMaterial({ color: '#ff7a8a', transparent: true, opacity: 0.78 });
+      [-0.34, 0.34].forEach(x => {
+        const ch = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), cheekMat);
+        ch.position.set(x, -0.01, 0.46);
         santaHeadGroup.add(ch);
       });
 
-      // Ojos grandes brillantes con doble destello
-      const eyeMat = new THREE.MeshStandardMaterial({ color: '#1b100e', roughness: 0.08 });
-      [-0.18, 0.18].forEach(x => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 16), eyeMat);
-        eye.position.set(x, 0.08, 0.42);
-        const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-        glint1.position.set(x + 0.03, 0.12, 0.485);
-        const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-        glint2.position.set(x - 0.025, 0.05, 0.49);
-        santaHeadGroup.add(eye, glint1, glint2);
+      // Ojos GRANDES brillantes con brillos
+      const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#1a0f0c', roughness: 0.08 });
+      [-0.19, 0.19].forEach(x => {
+        const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), eyeWhiteMat);
+        eyeWhite.position.set(x, 0.1, 0.46);
+        eyeWhite.scale.set(1, 1.05, 0.7);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 16), eyeMat);
+        eye.position.set(x, 0.1, 0.52);
+        const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint1.position.set(x + 0.028, 0.14, 0.575);
+        const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint2.position.set(x - 0.03, 0.06, 0.575);
+        santaHeadGroup.add(eyeWhite, eye, glint1, glint2);
       });
 
-      // Boca abierta y feliz (permanente)
-      const mouth = new THREE.Mesh(
-        new THREE.CircleGeometry(0.085, 16),
-        new THREE.MeshStandardMaterial({ color: '#5c1119', roughness: 0.5 })
-      );
-      mouth.scale.set(1.15, 0.9, 1);
-      mouth.position.set(0, -0.16, 0.44);
+      // Sonrisa amplia y dulce
+      const smileMat = new THREE.MeshStandardMaterial({ color: '#7a1a24', roughness: 0.45 });
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 10, 20, Math.PI), smileMat);
+      mouth.rotation.x = Math.PI;
+      mouth.rotation.z = Math.PI;
+      mouth.position.set(0, -0.14, 0.5);
+      mouth.scale.set(1.15, 0.85, 1);
       const tongue = new THREE.Mesh(
-        new THREE.CircleGeometry(0.05, 12),
-        new THREE.MeshStandardMaterial({ color: '#e5596a', roughness: 0.5 })
+        new THREE.SphereGeometry(0.045, 12, 10),
+        new THREE.MeshStandardMaterial({ color: '#ff7a90', roughness: 0.5 })
       );
-      tongue.position.set(0, -0.19, 0.445);
+      tongue.scale.set(1.2, 0.7, 0.8);
+      tongue.position.set(0, -0.18, 0.51);
       santaHeadGroup.add(mouth, tongue);
 
-      // Nariz cereza roja brillante
+      // Nariz cereza redondita y brillante
       const nose = new THREE.Mesh(
-        new THREE.SphereGeometry(0.095, 16, 16),
-        new THREE.MeshStandardMaterial({ color: '#d92638', roughness: 0.25, metalness: 0.1 })
+        new THREE.SphereGeometry(0.1, 16, 16),
+        new THREE.MeshStandardMaterial({ color: '#e02b3a', roughness: 0.22, metalness: 0.12, emissive: '#8a1018', emissiveIntensity: 0.15 })
       );
-      nose.position.set(0, 0.01, 0.49);
+      nose.position.set(0, 0.02, 0.54);
       santaHeadGroup.add(nose);
 
-      // Bigote blanco rizado estilo ilustración
-      const mustacheMat = furMat;
-      const mLeft = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.068, 12, 20, Math.PI * 1.25), mustacheMat);
-      mLeft.position.set(-0.12, -0.09, 0.51);
-      mLeft.rotation.z = 0.35;
-      const mRight = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.068, 12, 20, Math.PI * 1.25), mustacheMat);
-      mRight.position.set(0.12, -0.09, 0.51);
+      // Bigote blanco suave y rizado
+      const mLeft = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.07, 12, 20, Math.PI * 1.3), furMat);
+      mLeft.position.set(-0.13, -0.08, 0.55);
+      mLeft.rotation.z = 0.4;
+      const mRight = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.07, 12, 20, Math.PI * 1.3), furMat);
+      mRight.position.set(0.13, -0.08, 0.55);
       mRight.rotation.y = Math.PI;
-      mRight.rotation.z = 0.35;
+      mRight.rotation.z = 0.4;
       santaHeadGroup.add(mLeft, mRight);
 
-      // Barba esponjosa envolvente con escote central en V como la imagen
-      const beardCore = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 20), beardMat);
-      beardCore.scale.set(1.22, 0.86, 0.92);
-      beardCore.position.set(0, -0.36, 0.27);
+      // Barba extra esponjosa y voluminosa
+      const beardCore = new THREE.Mesh(new THREE.SphereGeometry(0.58, 24, 20), beardMat);
+      beardCore.scale.set(1.28, 0.9, 0.95);
+      beardCore.position.set(0, -0.4, 0.28);
       santaHeadGroup.add(beardCore);
 
-      for (let i = 0; i < 29; i++) {
-        const t = i / 28;
+      for (let i = 0; i < 36; i++) {
+        const t = i / 35;
         const a = Math.PI + t * Math.PI;
         const centerDip = Math.cos((t - 0.5) * Math.PI);
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.21 + (i % 2) * 0.045, 16, 16), beardMat);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.2 + (i % 3) * 0.04, 14, 14), beardMat);
         puff.position.set(
-          Math.cos(a) * 0.52,
-          -0.25 + Math.sin(a) * 0.28 - centerDip * 0.11,
-          0.3 + Math.sin(a) * 0.34
+          Math.cos(a) * 0.56,
+          -0.28 + Math.sin(a) * 0.32 - centerDip * 0.12,
+          0.28 + Math.sin(a) * 0.36
         );
         santaHeadGroup.add(puff);
       }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI - Math.PI / 2;
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), beardMat);
+        puff.position.set(Math.sin(a) * 0.35, -0.55 + Math.cos(a) * 0.08, 0.55);
+        santaHeadGroup.add(puff);
+      }
 
-      // Gorro inclinado con borde y pompón
-      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.135, 14, 28), furMat);
+      // Gorro inclinado con borde grueso y pompón grande
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.15, 14, 28), furMat);
       brim.rotation.x = Math.PI / 2;
-      brim.position.y = 0.3;
+      brim.position.y = 0.32;
       santaHeadGroup.add(brim);
 
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.98, 22), velvetMat);
-      cap.position.set(-0.16, 0.72, -0.05);
-      cap.rotation.z = 0.44;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.05, 22), velvetMat);
+      cap.position.set(-0.18, 0.78, -0.04);
+      cap.rotation.z = 0.48;
       santaHeadGroup.add(cap);
 
-      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 14), furMat);
-      pom.position.set(-0.48, 1.08, -0.06);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), furMat);
+      pom.position.set(-0.55, 1.18, -0.05);
       santaHeadGroup.add(pom);
 
       santaGroup.add(santaHeadGroup);
@@ -2235,44 +2257,41 @@ $$;</pre>
           <button type="button" data-save class="px-3.5 py-1.5 rounded-xl bg-pine text-cream text-xs font-semibold">Guardar</button>
           <button type="button" data-del class="px-3 py-1.5 rounded-xl bg-crimson/80 text-cream text-xs font-semibold">Eliminar</button>
         `;
-        row.querySelector('[data-save]').addEventListener('click', () => {
+        // Guardar SOLO con el botón: no auto-save en input/change (evita que se cierre al editar)
+        row.querySelector('[data-save]').addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
           p.name = row.querySelector('[data-field="name"]').value.trim() || p.name;
           p.phone = row.querySelector('[data-field="phone"]').value.trim();
           row.querySelector('[data-field="name"]').value = p.name;
           row.querySelector('[data-field="phone"]').value = p.phone;
           saveState();
+          // Actualizar selects y WhatsApp sin reconstruir la lista de participantes (mantiene foco/edición)
           syncParticipantDependents();
           rebuildInteractables();
-          showToast(`Actualizado: ${p.name}`, 'success');
+          showToast('Actualizado: ' + p.name, 'success');
         });
-        row.querySelector('[data-field="name"]').addEventListener('input', (e) => {
-          p.name = e.target.value;
-          syncParticipantDependents();
-        });
-        row.querySelector('[data-field="name"]').addEventListener('change', (e) => {
-          p.name = e.target.value.trim() || p.name;
-          e.target.value = p.name;
-          saveState();
-          syncParticipantDependents();
-          rebuildInteractables();
-        });
-        row.querySelector('[data-field="phone"]').addEventListener('input', (e) => {
-          p.phone = e.target.value;
-          renderWhatsAppList();
-        });
-        row.querySelector('[data-field="phone"]').addEventListener('change', (e) => {
-          p.phone = e.target.value.trim();
-          saveState();
-          renderWhatsAppList();
-        });
-        row.querySelector('[data-del]').addEventListener('click', () => {
+        row.querySelector('[data-del]').addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
           appState.participants = appState.participants.filter(x => x.id !== p.id);
           appState.exclusions = appState.exclusions.filter(e => e.giverId !== p.id && e.receiverId !== p.id);
           delete appState.forcedAssignments[p.id];
           delete appState.wishlists[p.id];
+          if (appState.issuedPins) delete appState.issuedPins[p.id];
+          delete tempIssuedPins[p.id];
           saveState();
           renderAdminDashboard();
           rebuildInteractables();
+        });
+        // Evitar que Enter en los inputs dispare formularios cercanos
+        row.querySelectorAll('input').forEach(inp => {
+          inp.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') {
+              ev.preventDefault();
+              row.querySelector('[data-save]').click();
+            }
+          });
         });
         pList.appendChild(row);
       });
@@ -2337,29 +2356,22 @@ $$;</pre>
         runBtn.className = 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm hover:brightness-110 transition';
       }
 
-      // Enlaces wa.me SIN mostrar PINs guardados (solo PIN recién emitido en memoria temporal si aplica)
-      const wList = document.getElementById('admin-whatsapp-list');
-      wList.innerHTML = '';
-      appState.participants.forEach(p => {
-        const cleanPhone = (p.phone || '').replace(/\D/g, '');
-        const issuedPin = tempIssuedPins[p.id];
-        const pinText = issuedPin ? `Tu PIN de 4 dígitos es: ${issuedPin}` : 'Usa el PIN de 4 dígitos que te fue asignado';
-        const msg = encodeURIComponent(`🎄 Hola ${p.name}, entra al Amigo Secreto 3D: ${window.location.href}\n${pinText}`);
-        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
-        const row = document.createElement('div');
-        row.className = 'glass-subtle rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2';
-        row.innerHTML = `
-          <div>
-            <div class="text-sm font-semibold text-cream">${p.name}</div>
-            <div class="text-[11px] text-goldLight/75">PIN: •••• (oculto por seguridad)</div>
-          </div>
-          <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-xs font-semibold">
-            Enviar WhatsApp
-          </a>
-        `;
-        wList.appendChild(row);
-      });
       renderWhatsAppList();
+    }
+
+
+    function getIssuedPin(participantId) {
+      return tempIssuedPins[participantId]
+        || (appState.issuedPins && appState.issuedPins[participantId])
+        || null;
+    }
+
+    function buildWhatsAppMessage(p) {
+      const issuedPin = getIssuedPin(p.id);
+      const pinText = issuedPin
+        ? ('Tu PIN de 4 dígitos es: ' + issuedPin)
+        : 'Usa el PIN de 4 dígitos que te fue asignado';
+      return '🎄 Hola ' + p.name + ', entra al Brusito Navideño para conocer tu Amigo Secreto: ' + window.location.href + '\n' + pinText;
     }
 
     function syncParticipantDependents() {
@@ -2382,21 +2394,41 @@ $$;</pre>
       wList.innerHTML = '';
       appState.participants.forEach(p => {
         const cleanPhone = (p.phone || '').replace(/\D/g, '');
-        const issuedPin = tempIssuedPins[p.id];
-        const pinText = issuedPin ? `Tu PIN de 4 dígitos es: ${issuedPin}` : 'Usa el PIN de 4 dígitos que te fue asignado';
-        const msg = encodeURIComponent(`🎄 Hola ${p.name}, entra al Amigo Secreto 3D: ${window.location.href}\n${pinText}`);
-        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+        const issuedPin = getIssuedPin(p.id);
+        const fullMsg = buildWhatsAppMessage(p);
+        const msgEnc = encodeURIComponent(fullMsg);
+        const waUrl = cleanPhone ? ('https://wa.me/' + cleanPhone + '?text=' + msgEnc) : ('https://wa.me/?text=' + msgEnc);
+        const pinLabel = issuedPin ? ('PIN: ' + issuedPin) : 'PIN: no disponible (realiza el sorteo)';
         const row = document.createElement('div');
-        row.className = 'glass-subtle rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2';
+        row.className = 'glass-subtle rounded-2xl px-4 py-3 space-y-2';
         row.innerHTML = `
-          <div>
-            <div class="text-sm font-semibold text-cream">${p.name}</div>
-            <div class="text-[11px] text-goldLight/75">PIN: •••• (oculto por seguridad)</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-semibold text-cream">${p.name}</div>
+              <div class="text-[11px] text-goldLight">${pinLabel}</div>
+              <div class="text-[11px] text-cream/60">${cleanPhone ? 'Tel: ' + cleanPhone : 'Sin teléfono'}</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-copy-msg class="px-3 py-1.5 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/45 text-goldLight text-xs font-semibold">Copiar mensaje</button>
+              <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-xs font-semibold">
+                Enviar WhatsApp
+              </a>
+            </div>
           </div>
-          <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-xs font-semibold">
-            Enviar WhatsApp
-          </a>
+          <pre class="text-[11px] text-cream/80 bg-black/35 border border-gold/20 rounded-xl p-2.5 whitespace-pre-wrap break-words leading-relaxed"></pre>
         `;
+        row.querySelector('pre').textContent = fullMsg;
+        row.querySelector('[data-copy-msg]').addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(fullMsg).then(() => showToast('Mensaje copiado.', 'success')).catch(() => {
+              copyTextFallback(fullMsg);
+              showToast('Mensaje copiado.', 'success');
+            });
+          } else {
+            copyTextFallback(fullMsg);
+            showToast('Mensaje copiado.', 'success');
+          }
+        });
         wList.appendChild(row);
       });
     }
@@ -2410,8 +2442,15 @@ $$;</pre>
       document.getElementById('btn-open-admin').addEventListener('click', openAdminModal);
       document.getElementById('btn-close-admin').addEventListener('click', closeAdminModal);
       document.getElementById('admin-modal').addEventListener('click', (e) => {
+        // Solo cerrar si el clic es exactamente en el fondo oscuro, no en el panel ni al soltar un input
         if (e.target.id === 'admin-modal') closeAdminModal();
       });
+      // Evitar que mousedown/mouseup dentro del panel cierren el modal
+      const adminPanel = document.querySelector('#admin-modal > div');
+      if (adminPanel) {
+        adminPanel.addEventListener('click', (e) => e.stopPropagation());
+        adminPanel.addEventListener('mousedown', (e) => e.stopPropagation());
+      }
       document.querySelectorAll('[data-toggle-pass]').forEach(btn => {
         btn.addEventListener('click', () => {
           const input = document.getElementById(btn.dataset.togglePass);
@@ -2514,6 +2553,8 @@ $$;</pre>
         const pin4 = genPin4();
         const id = genId();
         tempIssuedPins[id] = pin4;
+        if (!appState.issuedPins) appState.issuedPins = {};
+        appState.issuedPins[id] = pin4;
         appState.participants.push({ id, name, phone, pinHash: await sha256(pin4) });
         document.getElementById('new-p-name').value = '';
         document.getElementById('new-p-phone').value = '';
@@ -2582,6 +2623,7 @@ $$;</pre>
         appState.assignments = {};
         appState.wishlists = {};
         appState.drawCompleted = false;
+        appState.issuedPins = {};
         appState.participants.forEach(p => { p.pinHash = ''; });
         Object.keys(tempIssuedPins).forEach(k => delete tempIssuedPins[k]);
         saveState();
