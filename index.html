@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Santa Claus Seleccionador — Amigo Secreto 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+          colors: {
+            crimson: '#8b1522',
+            crimsonDeep: '#4d0810',
+            pine: '#163d29',
+            pineDeep: '#0d2619',
+            gold: '#dfb443',
+            goldLight: '#f7e5a8',
+            cream: '#f8f0df',
+            wood: '#3a2216',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-xmas: #100908;
+      --glass-bg: rgba(24, 12, 11, 0.78);
+      --glass-border: rgba(223, 180, 67, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 15%, #2a1210 0%, #140b0a 60%, #090505 100%);
+      color: #f8f0df;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas.scene-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas.scene-canvas:active {
+      cursor: grabbing;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 238, 200, 0.12);
+    }
+
+    .glass-subtle {
+      background: rgba(22, 34, 26, 0.68);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(223, 180, 67, 0.24);
+    }
+
+    .ornament-btn {
+      position: relative;
+      background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.35) 0%, rgba(162, 24, 38, 0.94) 44%, rgba(68, 8, 15, 0.99) 100%);
+      border: 1px solid rgba(223, 180, 67, 0.65);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+      transition: transform 0.13s ease, filter 0.13s ease;
+    }
+
+    .ornament-btn:hover {
+      transform: translateY(-2px) scale(1.04);
+      filter: brightness(1.13);
+    }
+
+    .ornament-btn:active {
+      transform: scale(0.94);
+    }
+
+    .ornament-btn-pine {
+      background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.24) 0%, rgba(24, 72, 46, 0.95) 48%, rgba(11, 34, 22, 0.99) 100%);
+    }
+
+    .ornament-btn-gold {
+      background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.5) 0%, rgba(223, 180, 67, 0.95) 48%, rgba(133, 96, 16, 0.99) 100%);
+      color: #180c09;
+    }
+
+    .parchment-paper {
+      background: linear-gradient(160deg, #fcf5e3 0%, #f1e2bd 55%, #e5cf9c 100%);
+      color: #2d1b10;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 0 36px rgba(145, 96, 36, 0.24);
+      border: 1px solid rgba(201, 155, 58, 0.65);
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+
+    .shake-error {
+      animation: shakeError 0.4s ease-in-out;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(223, 180, 67, 0.4); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- Contenedor WebGL Three.js -->
+  <div id="canvas-container" aria-label="Escenario navideño 3D con Santa Claus, árbol, chimenea, osito y cajas de deseos"></div>
+
+  <!-- Fallback WebGL -->
+  <div id="webgl-fallback" class="fixed inset-0 z-10 hidden items-center justify-center p-6 bg-stone-950 text-center">
+    <div class="glass rounded-3xl p-6 max-w-md">
+      <h2 class="font-serif text-2xl text-goldLight mb-2">Escena 3D no disponible</h2>
+      <p class="text-sm text-cream/80">Tu navegador no pudo iniciar WebGL, pero puedes usar la barra inferior de nombres para el intercambio.</p>
+    </div>
+  </div>
+
+  <!-- HUD Superior -->
+  <header class="fixed top-0 left-0 right-0 z-20 flex items-start justify-between p-4 sm:p-6 pointer-events-none">
+    <div class="pointer-events-auto">
+      <button id="btn-sound" type="button" class="glass-subtle text-[10px] font-medium px-2.5 py-1 rounded-full bg-crimson/70 hover:bg-crimson border border-gold/30 text-cream transition">
+        🔊 Sonido
+      </button>
+    </div>
+
+    <button id="btn-open-admin" type="button" class="pointer-events-auto glass-subtle hover:bg-pine/90 transition rounded-full p-2.5 sm:px-4 sm:py-2.5 flex items-center gap-2 text-xs font-semibold text-goldLight border border-gold/45 shadow-lg">
+      <svg class="w-4 h-4 text-gold" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <span class="hidden sm:inline">Organizador</span>
+    </button>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90vw] max-w-sm"></div>
+
+  <!-- Banner de pensamiento de Santa / Baile del Osito -->
+  <div id="stage-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none">
+    <div class="glass rounded-2xl px-6 py-4 text-center border border-gold/60 shadow-2xl min-w-[280px] max-w-[92vw]">
+      <p id="stage-status" class="text-[10px] uppercase tracking-[0.24em] text-gold font-semibold">Santa está pensando…</p>
+      <p id="stage-message" class="font-serif text-xl sm:text-2xl font-bold text-cream mt-1">¡Ho, ho, ho! Analizando destinos</p>
+      <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-3">
+        <div id="stage-progress" class="h-full bg-gradient-to-r from-crimson via-gold to-emerald-400 transition-all duration-100 w-0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas de confeti -->
+  <canvas id="confetti-canvas" class="fixed inset-0 z-30 pointer-events-none hidden"></canvas>
+
+  <!-- =========================================================
+       MODAL 1: TECLADO PIN DE 4 DÍGITOS
+       ========================================================= -->
+  <div id="pin-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+    <div id="pin-card" class="glass rounded-3xl w-full max-w-sm p-6 sm:p-7 relative">
+      <button id="btn-close-pin" type="button" class="absolute top-4 right-4 text-cream/60 hover:text-cream transition p-1" aria-label="Cerrar">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="text-center mb-5">
+        <p class="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">Santa Te Sonríe</p>
+        <h2 id="pin-participant-name" class="font-serif text-2xl font-bold text-cream mt-1">Participante</h2>
+        <p class="text-xs text-cream/75 mt-1">Ingresa tu PIN de 4 dígitos y presiona Enter</p>
+      </div>
+
+      <div id="pin-dots" class="flex justify-center gap-3 mb-3"></div>
+      <div id="pin-feedback" class="min-h-[22px] text-center text-xs font-medium text-goldLight mb-4"></div>
+
+      <div class="grid grid-cols-3 gap-3.5 max-w-[250px] mx-auto select-none">
+        <button data-key="1" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">1</button>
+        <button data-key="2" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">2</button>
+        <button data-key="3" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">3</button>
+        <button data-key="4" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">4</button>
+        <button data-key="5" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">5</button>
+        <button data-key="6" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">6</button>
+        <button data-key="7" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">7</button>
+        <button data-key="8" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">8</button>
+        <button data-key="9" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">9</button>
+        <button id="btn-pin-clear" type="button" class="ornament-btn ornament-btn-pine w-16 h-16 rounded-full mx-auto flex items-center justify-center text-goldLight text-xs font-bold">C</button>
+        <button data-key="0" type="button" class="ornament-btn w-16 h-16 rounded-full mx-auto flex items-center justify-center text-cream font-bold text-xl">0</button>
+        <button id="btn-pin-back" type="button" class="ornament-btn ornament-btn-gold w-16 h-16 rounded-full mx-auto flex items-center justify-center text-base font-bold" aria-label="Borrar">⌫</button>
+      </div>
+
+      <div class="mt-5 flex gap-2">
+        <button id="btn-pin-cancel" type="button" class="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-cream/85 border border-white/15 transition">
+          Cancelar
+        </button>
+        <button id="btn-pin-submit" type="button" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep text-xs font-bold shadow transition">
+          Aceptar (Enter)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: REVELACIÓN + MI CAJA DE DESEOS (SIN SUGERENCIAS ANÓNIMAS)
+       ========================================================= -->
+  <div id="reveal-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gold/25 bg-crimsonDeep/50">
+        <div>
+          <p class="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">Amigo Secreto Revelado</p>
+          <h2 class="font-serif text-xl font-bold text-cream">Hola, <span id="reveal-user-name"></span></h2>
+        </div>
+        <button id="btn-close-reveal" type="button" class="text-cream/70 hover:text-cream transition p-1.5 rounded-full hover:bg-white/10">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto custom-scroll flex-1 space-y-5">
+        <div class="parchment-paper rounded-2xl p-6 text-center">
+          <div class="text-[10px] uppercase tracking-[0.26em] font-semibold text-amber-900/75 mb-1">Te toca regalar a</div>
+          <div id="reveal-assigned-name" class="font-serif text-3xl sm:text-4xl font-bold text-crimson tracking-wide py-1">—</div>
+          <div class="text-xs text-amber-900/80 mt-2 italic">
+            "¡Ho, ho, ho! Revisa su caja de regalo apilada al frente del árbol."
+          </div>
+        </div>
+
+        <form id="my-wishes-form" class="glass-subtle rounded-2xl p-4 sm:p-5 border border-gold/30 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-cream">🎁 Mi Caja de Deseos</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold/20 text-goldLight border border-gold/35">Caja 3D Frontal</span>
+          </div>
+          <p class="text-xs text-cream/80">
+            Al guardar tus opciones, inmediatamente se colocará tu caja de regalo apilada al frente del árbol con tu nombre.
+          </p>
+          <input id="my-wish-1" type="text" maxlength="120" placeholder="Opción 1 (Pon tu opcion 1)" class="w-full rounded-xl bg-black/35 border border-gold/25 px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none focus:border-gold" />
+          <input id="my-wish-2" type="text" maxlength="120" placeholder="Opción 2 (Pon tu opcion 2)" class="w-full rounded-xl bg-black/35 border border-gold/25 px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none focus:border-gold" />
+          <input id="my-wish-3" type="text" maxlength="120" placeholder="Opción 3 (Pon tu opcion 3)" class="w-full rounded-xl bg-black/35 border border-gold/25 px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none focus:border-gold" />
+          <div class="flex gap-2 pt-1">
+            <button id="btn-cancel-wishes" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-cream text-xs sm:text-sm font-semibold border border-white/15 transition">
+              Cancelar
+            </button>
+            <button id="btn-save-my-wishes" type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-pine to-[#226241] hover:brightness-110 text-cream text-xs sm:text-sm font-bold border border-gold/40 transition">
+              Guardar en mi Caja 3D
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2B: CONTENIDO DE CAJA DE REGALO FRONTAL
+       ========================================================= -->
+  <div id="gift-box-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md p-6 relative">
+      <button id="btn-close-gift-box" type="button" class="absolute top-4 right-4 text-cream/70 hover:text-cream p-1.5 rounded-full hover:bg-white/10 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <p class="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">Caja Frontal del Árbol</p>
+      <h2 id="gift-box-owner" class="font-serif text-2xl font-bold text-cream mt-1">Participante</h2>
+      <p class="text-xs text-cream/80 mt-1 mb-4">Deseos de regalo guardados por esta persona:</p>
+      <div id="gift-box-ideas-list" class="space-y-2.5 max-h-[48vh] overflow-y-auto custom-scroll"></div>
+      <button id="btn-accept-gift-box" type="button" class="mt-5 w-full py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm transition">
+        Aceptar
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: ORGANIZADOR (REGISTRO INICIAL, LOGIN, EDICIÓN, SORTEO)
+       ========================================================= -->
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+    <div class="glass rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gold/25 bg-crimsonDeep/50">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-gold"></span>
+          <h2 class="font-serif text-xl font-bold text-cream">Panel de Organizador</h2>
+        </div>
+        <button id="btn-close-admin" type="button" class="text-cream/70 hover:text-cream p-1.5 rounded-full hover:bg-white/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Registro inicial si no existe admin -->
+      <form id="admin-register-view" class="hidden p-8 max-w-md mx-auto w-full text-center space-y-4">
+        <h3 class="font-serif text-2xl font-bold text-cream">Registro Inicial de Organizador</h3>
+        <p class="text-xs text-cream/80">
+          No hay administrador registrado. Crea tu cuenta (mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 carácter especial).
+        </p>
+        <div class="space-y-3 text-left">
+          <div>
+            <label class="block text-xs text-goldLight mb-1">Usuario</label>
+            <input id="reg-admin-user" type="text" required placeholder="Usuario" class="w-full rounded-xl bg-black/40 border border-gold/30 px-3.5 py-2.5 text-sm text-cream focus:outline-none focus:border-gold" />
+          </div>
+          <div>
+            <label class="block text-xs text-goldLight mb-1">Contraseña</label>
+            <div class="relative">
+              <input id="reg-admin-pass" type="password" required placeholder="Contraseña" class="w-full rounded-xl bg-black/40 border border-gold/30 pl-3.5 pr-10 py-2.5 text-sm text-cream focus:outline-none focus:border-gold" />
+              <button type="button" data-toggle-pass="reg-admin-pass" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-cream/70 hover:text-gold text-xs px-1" aria-label="Mostrar u ocultar contraseña">👁️</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-goldLight mb-1">Confirmar contraseña</label>
+            <div class="relative">
+              <input id="reg-admin-pass2" type="password" required placeholder="Repite la contraseña" class="w-full rounded-xl bg-black/40 border border-gold/30 pl-3.5 pr-10 py-2.5 text-sm text-cream focus:outline-none focus:border-gold" />
+              <button type="button" data-toggle-pass="reg-admin-pass2" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-cream/70 hover:text-gold text-xs px-1" aria-label="Mostrar u ocultar contraseña">👁️</button>
+            </div>
+          </div>
+        </div>
+        <p id="admin-reg-error" class="text-xs text-rose-300 min-h-[18px]"></p>
+        <div class="flex gap-2">
+          <button id="btn-reg-cancel" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-cream text-sm font-semibold">Cancelar</button>
+          <button id="btn-reg-submit" type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm">Registrar</button>
+        </div>
+      </form>
+
+      <!-- Login admin -->
+      <form id="admin-auth-view" class="hidden p-8 max-w-md mx-auto w-full text-center space-y-4">
+        <h3 class="font-serif text-2xl font-bold text-cream">Iniciar Sesión</h3>
+        <p class="text-xs text-cream/80">Ingresa tus credenciales de organizador.</p>
+        <div class="space-y-3 text-left">
+          <div>
+            <label class="block text-xs text-goldLight mb-1">Usuario</label>
+            <input id="admin-user-input" type="text" required class="w-full rounded-xl bg-black/40 border border-gold/30 px-3.5 py-2.5 text-sm text-cream focus:outline-none focus:border-gold" />
+          </div>
+          <div>
+            <label class="block text-xs text-goldLight mb-1">Contraseña</label>
+            <div class="relative">
+              <input id="admin-pass-input" type="password" required class="w-full rounded-xl bg-black/40 border border-gold/30 pl-3.5 pr-10 py-2.5 text-sm text-cream focus:outline-none focus:border-gold" />
+              <button type="button" data-toggle-pass="admin-pass-input" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-cream/70 hover:text-gold text-xs px-1" aria-label="Mostrar u ocultar contraseña">👁️</button>
+            </div>
+          </div>
+        </div>
+        <p id="admin-auth-error" class="text-xs text-rose-300 min-h-[18px]"></p>
+        <div class="flex gap-2">
+          <button id="btn-auth-cancel" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-cream text-sm font-semibold">Cancelar</button>
+          <button id="btn-admin-auth-submit" type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm">Entrar</button>
+        </div>
+      </form>
+
+      <!-- Dashboard -->
+      <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col overflow-hidden">
+        <div class="px-6 pt-3 flex gap-2 border-b border-gold/20 overflow-x-auto custom-scroll">
+          <button data-atab="participantes" type="button" class="admin-tab pb-2.5 px-3 text-xs font-bold border-b-2 border-gold text-goldLight whitespace-nowrap">1. Participantes</button>
+          <button data-atab="exclusiones" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">2. Exclusiones y Forzados</button>
+          <button data-atab="sorteo" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">3. Sorteo, Tiempos y WhatsApp</button>
+          <button data-atab="supabase" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">4. Supabase SQL</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto custom-scroll flex-1">
+          <!-- Participantes -->
+          <div id="atab-participantes" class="space-y-4">
+            <form id="add-participant-form" class="flex flex-col sm:flex-row gap-2.5">
+              <input id="new-p-name" type="text" placeholder="Nombre" class="flex-1 rounded-xl bg-black/35 border border-gold/25 px-3.5 py-2 text-sm text-cream focus:outline-none focus:border-gold" />
+              <input id="new-p-phone" type="tel" placeholder="Teléfono" class="sm:w-56 rounded-xl bg-black/35 border border-gold/25 px-3.5 py-2 text-sm text-cream focus:outline-none focus:border-gold" />
+              <button id="btn-add-participant" type="submit" class="px-5 py-2 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-sm font-semibold transition">
+                + Agregar
+              </button>
+            </form>
+            <div id="admin-participants-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Exclusiones y Forzados -->
+          <div id="atab-exclusiones" class="hidden space-y-6">
+            <div class="glass-subtle rounded-2xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs text-cream/85">Reglas de exclusión:</p>
+                <button id="btn-toggle-bidirectional" type="button" class="px-3 py-1.5 rounded-full text-xs font-bold border transition bg-gold/20 border-gold text-goldLight">
+                  ↔ Ambos sentidos (A ↔ B): ON
+                </button>
+              </div>
+              <form id="add-exclusion-form" class="flex flex-col sm:flex-row items-center gap-2.5">
+                <select id="excl-giver" class="w-full sm:flex-1 rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream"></select>
+                <span class="text-xs text-gold font-semibold whitespace-nowrap">no puede regalar a</span>
+                <select id="excl-receiver" class="w-full sm:flex-1 rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream"></select>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-crimson hover:brightness-110 border border-gold/35 text-cream text-sm font-semibold">
+                  Agregar regla
+                </button>
+              </form>
+              <div id="admin-exclusions-list" class="space-y-2"></div>
+            </div>
+
+            <div class="glass-subtle rounded-2xl p-4 space-y-3 border border-gold/35">
+              <h4 class="text-sm font-bold text-goldLight">Forzar asignación (el resto se ajusta automáticamente)</h4>
+              <form id="add-forced-form" class="flex flex-col sm:flex-row items-center gap-2.5">
+                <select id="force-giver" class="w-full sm:flex-1 rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream"></select>
+                <span class="text-xs text-emerald-300 font-semibold whitespace-nowrap">DEBE regalar a</span>
+                <select id="force-receiver" class="w-full sm:flex-1 rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream"></select>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-sm font-semibold">
+                  Forzar pareja
+                </button>
+              </form>
+              <div id="admin-forced-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Sorteo, Tiempos y WhatsApp -->
+          <div id="atab-sorteo" class="hidden space-y-5">
+            <div class="glass-subtle rounded-2xl p-4 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-cream">Sorteo Único (PINs de 4 dígitos ocultos)</h3>
+                  <p id="draw-lock-banner" class="text-xs text-goldLight mt-0.5">El sorteo aún no se ha realizado.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="btn-run-draw" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm hover:brightness-110 transition">
+                    🎲 Realizar Sorteo
+                  </button>
+                  <button id="btn-reset-draw" type="button" class="px-4 py-2.5 rounded-xl bg-crimson hover:brightness-110 text-cream font-semibold text-xs border border-gold/40 transition">
+                    Resetear Sorteo y PINs
+                  </button>
+                </div>
+              </div>
+
+              <div id="reset-confirm-box" class="hidden rounded-2xl bg-crimsonDeep/80 border border-rose-400/50 p-4 space-y-3">
+                <p class="text-xs text-rose-100 font-medium">
+                  ¿Confirmas el Reset Total? Se borrarán asignaciones, PINs (4 dígitos) y cajas de deseos. Se conservarán los participantes.
+                </p>
+                <div class="flex gap-2">
+                  <button id="btn-reset-cancel" type="button" class="px-4 py-1.5 rounded-xl bg-white/15 text-cream text-xs font-semibold">Cancelar</button>
+                  <button id="btn-reset-confirm" type="button" class="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Aceptar Reset</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                <label class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3.5 py-2.5 text-xs text-goldLight">
+                  <span>Segundos pensando Santa (N):</span>
+                  <input id="thinking-seconds-input" type="number" min="1" max="15" value="3" class="w-16 rounded-lg bg-black/50 border border-gold/40 px-2 py-1 text-cream text-center" />
+                </label>
+                <label class="flex items-center justify-between gap-2 bg-black/30 rounded-xl px-3.5 py-2.5 text-xs text-goldLight">
+                  <span>Segundos bailando Osito (M):</span>
+                  <input id="dance-seconds-input" type="number" min="1" max="20" value="5" class="w-16 rounded-lg bg-black/50 border border-gold/40 px-2 py-1 text-cream text-center" />
+                </label>
+              </div>
+            </div>
+
+            <div id="admin-whatsapp-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Supabase SQL -->
+          <div id="atab-supabase" class="hidden space-y-4">
+            <div class="glass-subtle rounded-2xl p-4 space-y-3 border border-gold/35">
+              <h4 class="text-sm font-bold text-goldLight">Cambiar usuario y contraseña del organizador</h4>
+              <form id="change-admin-creds-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="old-admin-user" type="text" required placeholder="Usuario anterior" class="rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream" />
+                <div class="relative">
+                  <input id="old-admin-pass" type="password" required placeholder="Contraseña anterior" class="w-full rounded-xl bg-black/45 border border-gold/25 pl-3 pr-9 py-2 text-sm text-cream" />
+                  <button type="button" data-toggle-pass="old-admin-pass" class="absolute right-2 top-1/2 -translate-y-1/2 text-cream/70 hover:text-gold text-xs" aria-label="Mostrar u ocultar contraseña">👁️</button>
+                </div>
+                <input id="new-admin-user" type="text" required placeholder="Nuevo usuario" class="rounded-xl bg-black/45 border border-gold/25 px-3 py-2 text-sm text-cream" />
+                <div class="relative">
+                  <input id="new-admin-pass" type="password" required placeholder="Nueva contraseña (8+, Aa, #)" class="w-full rounded-xl bg-black/45 border border-gold/25 pl-3 pr-9 py-2 text-sm text-cream" />
+                  <button type="button" data-toggle-pass="new-admin-pass" class="absolute right-2 top-1/2 -translate-y-1/2 text-cream/70 hover:text-gold text-xs" aria-label="Mostrar u ocultar contraseña">👁️</button>
+                </div>
+                <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm">
+                  Actualizar credenciales en Supabase
+                </button>
+              </form>
+              <p id="change-admin-error" class="text-xs text-rose-300 min-h-[18px]"></p>
+            </div>
+            <p class="text-xs text-cream/85">
+              Esquema SQL + RPC para Supabase (PINs de 4 dígitos hasheados y entrega segura de asignación):
+            </p>
+            <pre id="supabase-sql-code" class="bg-black/55 border border-gold/25 rounded-2xl p-4 text-[11px] text-emerald-200 overflow-x-auto custom-scroll leading-relaxed">create table if not exists app_store (
+  id text primary key,
+  admin_auth jsonb,
+  app_state jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+alter publication supabase_realtime add table app_store;
+create table participants (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  phone text,
+  pin_hash text not null,
+  failed_attempts int default 0,
+  locked_until timestamptz
+);
+
+create table assignments (
+  giver_id uuid primary key references participants(id) on delete cascade,
+  receiver_id uuid not null references participants(id) on delete cascade
+);
+
+create table wishlists (
+  owner_id uuid primary key references participants(id) on delete cascade,
+  items jsonb not null default '[]'::jsonb
+);
+
+create or replace function reveal_assignment(p_id uuid, p_pin_hash text)
+returns jsonb language plpgsql security definer as $$
+declare
+  v_p participants%rowtype;
+  v_receiver text;
+begin
+  select * into v_p from participants where id = p_id;
+  if not found then return jsonb_build_object('ok', false, 'error', 'No encontrado'); end if;
+  if v_p.locked_until is not null and v_p.locked_until > now() then
+    return jsonb_build_object('ok', false, 'error', 'Bloqueado temporalmente');
+  end if;
+  if v_p.pin_hash <> p_pin_hash then
+    update participants set
+      failed_attempts = failed_attempts + 1,
+      locked_until = case when failed_attempts + 1 >= 5 then now() + interval '5 minutes' else null end
+    where id = p_id;
+    return jsonb_build_object('ok', false, 'error', 'PIN incorrecto');
+  end if;
+  update participants set failed_attempts = 0, locked_until = null where id = p_id;
+  select name into v_receiver from participants p
+    join assignments a on a.receiver_id = p.id where a.giver_id = p_id;
+  return jsonb_build_object('ok', true, 'receiver_name', v_receiver);
+end;
+$$;</pre>
+            <button id="btn-copy-sql" type="button" class="px-4 py-2 rounded-xl bg-gold/20 hover:bg-gold/30 border border-gold/45 text-goldLight text-xs font-bold transition">
+              📋 Copiar SQL para Supabase
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       APP PRINCIPAL (THREE.JS 0.160.0 + SHA-256 + ESTADO)
+       ========================================================= -->
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+    import { OrbitControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+    const SUPABASE_URL = 'https://otukmmsotiuqtsayoipn.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90dWttbXNvdGl1cXRzYXlvaXBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NDQ4MjUsImV4cCI6MjExMzIyMDgyNX0.QPgw_wyXIuCgzBdWYuuwKg5zUnJooc2Ci5issO-Ddjo';
+    const STORE_ROW_ID = 'main';
+
+    const sbHeaders = {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json'
+    };
+
+    let lastLocalSaveAt = 0;
+    let isSavingToSupabase = false;
+    let pendingSaveTimer = null;
+
+    async function sbFetchRow() {
+      const url = `${SUPABASE_URL}/rest/v1/app_store?id=eq.${STORE_ROW_ID}&select=id,admin_auth,app_state,updated_at`;
+      const res = await fetch(url, { headers: sbHeaders });
+      if (!res.ok) throw new Error(`Supabase GET ${res.status}`);
+      const rows = await res.json();
+      return rows[0] || null;
+    }
+
+    async function sbUpsertRow(payload) {
+      const url = `${SUPABASE_URL}/rest/v1/app_store?on_conflict=id`;
+      const updatedAt = new Date().toISOString();
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { ...sbHeaders, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ id: STORE_ROW_ID, updated_at: updatedAt, ...payload })
+      });
+      if (!res.ok) {
+        if (res.status === 404) {
+          return { missingTable: true };
+        }
+        throw new Error(`Supabase UPSERT ${res.status}`);
+      }
+      return { missingTable: false, updatedAt };
+    }
+
+    function applyRemoteRecord(record) {
+      if (!record || record.id !== STORE_ROW_ID) return;
+      if (isSavingToSupabase || pendingSaveTimer || Date.now() - lastLocalSaveAt < 1800) return;
+      if (record.admin_auth) adminAuth = record.admin_auth;
+      if (record.app_state && Array.isArray(record.app_state.participants)) {
+        appState = Object.assign(appState, record.app_state);
+        rebuildInteractables();
+        updateDrawBadge();
+        if (adminLoggedIn) renderAdminDashboard();
+      }
+    }
+
+    let realtimeSocket = null;
+    let supabaseTableMissingNotified = false;
+    function subscribeSupabaseRealtime() {
+      try {
+        const wsUrl = SUPABASE_URL.replace(/^https/, 'wss') + `/realtime/v1/websocket?apikey=${SUPABASE_ANON_KEY}&vsn=1.0.0`;
+        realtimeSocket = new WebSocket(wsUrl);
+        realtimeSocket.onopen = () => {
+          realtimeSocket.send(JSON.stringify({
+            topic: 'realtime:public:app_store',
+            event: 'phx_join',
+            payload: { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'app_store' }] } },
+            ref: '1'
+          }));
+        };
+        realtimeSocket.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            const record = msg?.payload?.data?.record;
+            if (record) applyRemoteRecord(record);
+          } catch (e) {}
+        };
+        setInterval(() => {
+          if (realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) {
+            realtimeSocket.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(Date.now()) }));
+          }
+        }, 25000);
+      } catch (e) {}
+
+      setInterval(async () => {
+        try {
+          const row = await sbFetchRow();
+          if (row) applyRemoteRecord(row);
+        } catch (e) {}
+      }, 5000);
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'border-gold/50 text-goldLight',
+        success: 'border-emerald-400/60 text-emerald-200',
+        error: 'border-rose-400/60 text-rose-200'
+      };
+      el.className = `glass rounded-2xl px-4 py-2.5 text-xs font-semibold text-center shadow-xl border ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 320);
+      }, 2900);
+    }
+
+    let soundEnabled = true;
+    let audioCtx = null;
+    function playTone(freq = 523.25, duration = 0.16, type = 'sine', gainVal = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playCelebrationChimes() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        setTimeout(() => playTone(f, 0.3, 'triangle', 0.09), i * 110);
+      });
+    }
+
+    async function sha256(text) {
+      const buf = new TextEncoder().encode(String(text));
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function validateAdminPassword(pw) {
+      if (pw.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
+      if (!/[A-Z]/.test(pw)) return 'Debe incluir al menos 1 letra mayúscula.';
+      if (!/[a-z]/.test(pw)) return 'Debe incluir al menos 1 letra minúscula.';
+      if (!/[^A-Za-z0-9]/.test(pw)) return 'Debe incluir al menos 1 carácter especial.';
+      return '';
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+
+    // Estado de la aplicación
+    let adminAuth = null; // { username, passwordHash }
+    let adminLoggedIn = false;
+    let bidirectionalExclusions = true;
+    const tempIssuedPins = {}; // Solo en memoria temporal al generar/reasignar en sesión actual
+    const rateLimits = {};
+
+    let appState = {
+      participants: [],
+      exclusions: [],
+      forcedAssignments: {},
+      assignments: {},
+      wishlists: {},
+      drawCompleted: false,
+      thinkingSeconds: 3,
+      danceSeconds: 5
+    };
+
+    function genId() {
+      return 'p_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function genPin4() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function saveState() {
+      lastLocalSaveAt = Date.now();
+      if (pendingSaveTimer) clearTimeout(pendingSaveTimer);
+      pendingSaveTimer = setTimeout(() => {
+        pendingSaveTimer = null;
+        isSavingToSupabase = true;
+        sbUpsertRow({ admin_auth: adminAuth, app_state: appState })
+          .then((result) => {
+            if (result && result.missingTable) {
+              if (!supabaseTableMissingNotified) {
+                supabaseTableMissingNotified = true;
+                showToast('Crea la tabla app_store en Supabase (pestaña 4. Supabase SQL).', 'error');
+              }
+            } else {
+              supabaseTableMissingNotified = false;
+            }
+          })
+          .catch((err) => {
+            console.error(err);
+            showToast('Error al sincronizar con Supabase.', 'error');
+          })
+          .finally(() => {
+            isSavingToSupabase = false;
+          });
+      }, 120);
+    }
+
+    async function loadState() {
+      try {
+        const row = await sbFetchRow();
+        if (row) {
+          if (row.admin_auth) adminAuth = row.admin_auth;
+          if (row.app_state && Array.isArray(row.app_state.participants)) {
+            appState = Object.assign(appState, row.app_state);
+            return;
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo leer Supabase. Verifica la tabla app_store.', 'error');
+      }
+
+      // Participantes iniciales sin exponer PINs en el organizador
+      const names = [
+        { name: 'Papá', phone: '529991111111', pin: '1234' },
+        { name: 'Mamá', phone: '529992222222', pin: '2345' },
+        { name: 'Ana', phone: '529993333333', pin: '3456' },
+        { name: 'Luis', phone: '529994444444', pin: '4567' }
+      ];
+      appState.participants = [];
+      for (const item of names) {
+        appState.participants.push({
+          id: genId(),
+          name: item.name,
+          phone: item.phone,
+          pinHash: await sha256(item.pin)
+        });
+      }
+      saveState();
+    }
+
+    function updateDrawBadge() {
+      const badge = document.getElementById('draw-status-badge');
+      if (!badge) return;
+      if (appState.drawCompleted) {
+        badge.textContent = '✓ El sorteo fue realizado';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold/25 border border-gold text-goldLight';
+      } else {
+        badge.textContent = 'Sorteo pendiente';
+        badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pine border border-gold/35 text-goldLight';
+      }
+    }
+
+    // Sorteo único (no sobrescribe si ya está realizado)
+    async function executeSingleDraw() {
+      if (appState.drawCompleted) {
+        showToast('El sorteo fue realizado. Usa Resetear Sorteo y PINs para volver a sortear.', 'error');
+        return false;
+      }
+      const list = appState.participants;
+      if (list.length < 2) {
+        showToast('Agrega al menos 2 participantes.', 'error');
+        return false;
+      }
+
+      const ids = list.map(p => p.id);
+      const exclSet = new Set(appState.exclusions.map(e => `${e.giverId}->${e.receiverId}`));
+      const forced = appState.forcedAssignments || {};
+      const usedReceivers = new Set();
+
+      for (const gId of Object.keys(forced)) {
+        const rId = forced[gId];
+        if (!ids.includes(gId) || !ids.includes(rId) || gId === rId || exclSet.has(`${gId}->${rId}`) || usedReceivers.has(rId)) {
+          showToast('Conflicto en asignaciones forzadas o exclusiones.', 'error');
+          return false;
+        }
+        usedReceivers.add(rId);
+      }
+
+      const remainingGivers = ids.filter(id => !forced[id]);
+      const remainingReceivers = ids.filter(id => !usedReceivers.has(id));
+      const assigned = { ...forced };
+      const available = new Set(remainingReceivers);
+
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function solve(idx) {
+        if (idx === remainingGivers.length) return true;
+        const gId = remainingGivers[idx];
+        for (const rId of shuffle(Array.from(available))) {
+          if (gId === rId || exclSet.has(`${gId}->${rId}`)) continue;
+          assigned[gId] = rId;
+          available.delete(rId);
+          if (solve(idx + 1)) return true;
+          available.add(rId);
+          delete assigned[gId];
+        }
+        return false;
+      }
+
+      if (!solve(0)) {
+        showToast('No se encontró sorteo válido con esas exclusiones.', 'error');
+        return false;
+      }
+
+      // Generar PINs de 4 dígitos nuevos (solo hash en estado, PIN temporal en memoria para wa.me)
+      for (const p of appState.participants) {
+        const pin4 = genPin4();
+        p.pinHash = await sha256(pin4);
+        tempIssuedPins[p.id] = pin4;
+      }
+
+      appState.assignments = assigned;
+      appState.drawCompleted = true;
+      saveState();
+      updateDrawBadge();
+      showToast('El sorteo fue realizado. PINs de 4 dígitos generados.', 'success');
+      return true;
+    }
+
+    // Confeti 2D abundante
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiRAF = null;
+
+    function launchConfettiBurst(count = 240) {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiCanvas.classList.remove('hidden');
+      const palette = ['#dfb443', '#f7e5a8', '#c91c2b', '#1f7a47', '#ffffff', '#ff9f43'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -20 - Math.random() * 240,
+          vx: (Math.random() - 0.5) * 8,
+          vy: 2.8 + Math.random() * 5.2,
+          w: 6 + Math.random() * 7,
+          h: 4 + Math.random() * 5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.28,
+          life: 1
+        });
+      }
+      if (!confettiRAF) {
+        const loop = () => {
+          cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          confettiParticles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.06;
+            p.rot += p.vrot;
+            if (p.y > confettiCanvas.height - 50) p.life -= 0.03;
+            cCtx.save();
+            cCtx.globalAlpha = Math.max(0, p.life);
+            cCtx.translate(p.x, p.y);
+            cCtx.rotate(p.rot);
+            cCtx.fillStyle = p.color;
+            cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            cCtx.restore();
+          });
+          confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < confettiCanvas.height + 40);
+          if (confettiParticles.length > 0) {
+            confettiRAF = requestAnimationFrame(loop);
+          } else {
+            confettiCanvas.classList.add('hidden');
+            confettiRAF = null;
+          }
+        };
+        confettiRAF = requestAnimationFrame(loop);
+      }
+    }
+
+    // =========================================================
+    // ESCENA 3D THREE.JS: SANTA FELIZ, ÁRBOL, CHIMENEA, OSITO, CAJAS APILADAS
+    // =========================================================
+    let scene, camera, renderer, controls, clock;
+    let santaGroup, santaHeadGroup, santaLeftArm, santaRightArm;
+    let bearGroup, bearLeftArm, bearRightArm;
+    let fireLight, fireShaderMat, fireParticles = [], emberParticles = [], treeLights = [], sparkleStars = [];
+    let parchmentMeshes = [];
+    let stackedBoxMeshes = [];
+    let interactablesGroup = null;
+
+    let santaThinking = false;
+    let celebrateTimer = 0;
+    let confettiIntervalId = null;
+    let cameraTargetPos = null;
+    let cameraTargetLook = null;
+
+    const defaultCamPos = new THREE.Vector3(0, 4.2, 12.2);
+    const defaultCamLook = new THREE.Vector3(0, 2.5, 0);
+
+    function createVelvetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#961724';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 4500; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,110,120,0.09)' : 'rgba(35,3,8,0.14)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createFurTexture(baseHex = '#9c6644') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 5000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,220,0.08)' : 'rgba(25,14,8,0.12)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createBrickTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#2d211d';
+      ctx.fillRect(0, 0, 256, 256);
+      const tones = ['#733529', '#823e30', '#5e2b21', '#8e4738'];
+      for (let r = 0; r < 8; r++) {
+        const off = (r % 2) * 32;
+        for (let col = -1; col < 5; col++) {
+          ctx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
+          ctx.fillRect(col * 64 + off + 3, r * 32 + 3, 58, 26);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function createLabelTexture(text, bg = '#fcf3dc', fg = '#5c1219', border = '#dfb443') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 256, 96);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, 244, 84);
+      ctx.fillStyle = fg;
+      const isBoxTag = fg === '#000000';
+      ctx.font = isBoxTag ? 'bold 48px "Playfair Display", Georgia, serif' : 'bold 34px "Playfair Display", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(text || '').slice(0, 14), 128, 50);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createFireSpriteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,255,230,1)');
+      g.addColorStop(0.35, 'rgba(255,165,45,0.92)');
+      g.addColorStop(0.75, 'rgba(225,55,15,0.45)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color('#130b0a');
+        scene.fog = new THREE.FogExp2('#130b0a', 0.032);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.copy(defaultCamPos);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        renderer.domElement.classList.add('scene-canvas');
+        container.appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.copy(defaultCamLook);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 2.6;
+        controls.maxDistance = 18;
+        controls.maxPolarAngle = Math.PI / 2 - 0.04;
+        controls.minPolarAngle = 0.22;
+        controls.update();
+
+        scene.add(new THREE.AmbientLight('#ffe9cf', 0.72));
+        const keyLight = new THREE.DirectionalLight('#fff4e0', 1.25);
+        keyLight.position.set(6, 11, 9);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(1024, 1024);
+        scene.add(keyLight);
+
+        const goldFill = new THREE.PointLight('#ffd27d', 1.1, 22);
+        goldFill.position.set(-5, 6, 4);
+        scene.add(goldFill);
+
+        // Luz cálida adicional desde la chimenea y el árbol
+        const treeGlow = new THREE.PointLight('#ffcf6e', 1.4, 14);
+        treeGlow.position.set(0, 3.6, 0.8);
+        scene.add(treeGlow);
+
+        // Piso de madera cálido
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(38, 38),
+          new THREE.MeshStandardMaterial({ color: '#3b2419', roughness: 0.72 })
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Alfombra navideña
+        const rug = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.8, 4.8, 0.04, 48),
+          new THREE.MeshStandardMaterial({ color: '#781520', roughness: 0.92 })
+        );
+        rug.position.y = 0.02;
+        rug.receiveShadow = true;
+        scene.add(rug);
+
+        const rugTrim = new THREE.Mesh(
+          new THREE.CylinderGeometry(4.0, 4.0, 0.05, 48),
+          new THREE.MeshStandardMaterial({ color: '#f1e3c6', roughness: 0.92 })
+        );
+        rugTrim.position.y = 0.025;
+        rugTrim.receiveShadow = true;
+        scene.add(rugTrim);
+
+        // Pared trasera
+        const wall = new THREE.Mesh(
+          new THREE.PlaneGeometry(32, 14),
+          new THREE.MeshStandardMaterial({ color: '#1d1412', roughness: 0.9 })
+        );
+        wall.position.set(0, 7, -6.5);
+        wall.receiveShadow = true;
+        scene.add(wall);
+
+        buildFireplace();
+        buildChristmasTree();
+        buildSantaClaus();
+        buildTeddyBear();
+        buildHolidayDecorations();
+
+        interactablesGroup = new THREE.Group();
+        scene.add(interactablesGroup);
+        rebuildInteractables();
+
+        // Raycasting robusto (click y touch)
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let downX = 0, downY = 0;
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+          downX = e.clientX;
+          downY = e.clientY;
+          cameraTargetPos = null;
+          cameraTargetLook = null;
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+          if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+
+          const targets = [...parchmentMeshes, ...stackedBoxMeshes, santaGroup, bearGroup].filter(Boolean);
+          const hits = raycaster.intersectObjects(targets, true);
+          if (hits.length === 0) return;
+
+          let obj = hits[0].object;
+          while (obj && !obj.userData.type && obj.parent) obj = obj.parent;
+          if (!obj || !obj.userData.type) return;
+
+          if (obj.userData.type === 'parchment') {
+            openPinModal(obj.userData.participantId);
+          } else if (obj.userData.type === 'stacked_box') {
+            openGiftBoxModal(obj.userData.participantId);
+          } else if (obj.userData.type === 'santa' || obj.userData.type === 'bear') {
+            triggerCelebrateDance(Number(appState.danceSeconds) || 5, '¡Santa y el Osito celebran contigo!');
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (!camera || !renderer) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        clock = new THREE.Clock();
+        animate();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('webgl-fallback').classList.remove('hidden');
+        document.getElementById('webgl-fallback').classList.add('flex');
+      }
+    }
+
+    function buildFireplace() {
+      const fp = new THREE.Group();
+      fp.position.set(0, 0, -5.6);
+
+      const brickMat = new THREE.MeshStandardMaterial({ map: createBrickTexture(), roughness: 0.88 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#4d2e1e', roughness: 0.6 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.9, 1.4), brickMat);
+      body.position.y = 1.95;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      fp.add(body);
+
+      const hearth = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.95, 0.9), new THREE.MeshBasicMaterial({ color: '#140b08' }));
+      hearth.position.set(0, 1.0, 0.35);
+      fp.add(hearth);
+
+      // Leños encendidos y brasas en el hogar
+      const logMat = new THREE.MeshStandardMaterial({ color: '#2b160f', roughness: 0.95, emissive: '#591806', emissiveIntensity: 0.55 });
+      const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.45, 10), logMat);
+      log1.rotation.z = Math.PI / 2 - 0.16;
+      log1.rotation.y = 0.25;
+      log1.position.set(0, 0.34, 0.55);
+      const log2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.35, 10), logMat);
+      log2.rotation.z = Math.PI / 2 + 0.18;
+      log2.rotation.y = -0.35;
+      log2.position.set(0, 0.44, 0.62);
+      const emberBed = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.12, 0.72),
+        new THREE.MeshStandardMaterial({ color: '#3b0e05', emissive: '#ff4d00', emissiveIntensity: 1.35, roughness: 0.9 })
+      );
+      emberBed.position.set(0, 0.18, 0.58);
+      fp.add(log1, log2, emberBed);
+
+      const mantle = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.3, 1.85), woodMat);
+      mantle.position.y = 4.02;
+      fp.add(mantle);
+
+      // Guirnalda de pino y esferas sobre la repisa
+      const mantleGarland = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 5.7, 12),
+        new THREE.MeshStandardMaterial({ color: '#17492e', roughness: 0.9 })
+      );
+      mantleGarland.rotation.z = Math.PI / 2;
+      mantleGarland.position.set(0, 4.22, 0.85);
+      fp.add(mantleGarland);
+
+      [-2.1, -1.05, 0, 1.05, 2.1].forEach((x, i) => {
+        const bauble = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12, 12, 12),
+          new THREE.MeshStandardMaterial({
+            color: i % 2 === 0 ? '#d62839' : '#e6be4c',
+            emissive: i % 2 === 0 ? '#5c0912' : '#5e4308',
+            emissiveIntensity: 0.45,
+            roughness: 0.25,
+            metalness: 0.5
+          })
+        );
+        bauble.position.set(x, 4.04, 1.08);
+        fp.add(bauble);
+      });
+
+      // Velas decorativas en la repisa
+      [-2.55, 2.55].forEach(x => {
+        const candle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.68, 12),
+          new THREE.MeshStandardMaterial({ color: '#fbf3e2', roughness: 0.6 })
+        );
+        candle.position.set(x, 4.5, 0.55);
+        const flame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.06, 0.18, 8),
+          new THREE.MeshBasicMaterial({ color: '#ffd36b' })
+        );
+        flame.position.set(x, 4.94, 0.55);
+        fp.add(candle, flame);
+      });
+
+      [-1.6, -0.55, 0.55, 1.6].forEach((x, idx) => {
+        const sock = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.6, 0.14),
+          new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? '#a81c28' : '#1b633c', roughness: 0.88 })
+        );
+        sock.position.set(x, 3.55, 0.8);
+        const cuff = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.14, 0.18),
+          new THREE.MeshStandardMaterial({ color: '#f9f4ea', roughness: 0.95 })
+        );
+        cuff.position.set(x, 3.84, 0.81);
+        fp.add(sock, cuff);
+      });
+
+      fireLight = new THREE.PointLight('#ff8430', 4.2, 17);
+      fireLight.position.set(0, 1.2, 1.15);
+      fp.add(fireLight);
+
+      const fireTex = createFireSpriteTexture();
+      // Núcleo de llamas animadas con shader GLSL cálido
+      fireShaderMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float n1 = sin(vUv.x * 16.0 + uTime * 7.5) * 0.08;
+            float n2 = cos(vUv.x * 29.0 - uTime * 11.0 + vUv.y * 8.0) * 0.05;
+            float y = vUv.y + n1 + n2;
+            float maskX = 1.0 - smoothstep(0.08, 0.5, abs(vUv.x - 0.5));
+            float maskY = smoothstep(0.0, 0.22, y) * (1.0 - smoothstep(0.45, 0.98, y));
+            float intensity = maskX * maskY * (1.15 + 0.25 * sin(uTime * 14.0 + vUv.x * 12.0));
+            vec3 deepRed = vec3(0.95, 0.14, 0.04);
+            vec3 amber = vec3(1.0, 0.56, 0.08);
+            vec3 whiteHot = vec3(1.0, 0.96, 0.72);
+            vec3 col = mix(deepRed, amber, smoothstep(0.15, 0.6, intensity));
+            col = mix(col, whiteHot, smoothstep(0.65, 1.15, intensity));
+            gl_FragColor = vec4(col, clamp(intensity * 0.92, 0.0, 0.95));
+          }
+        `
+      });
+      [-0.45, 0, 0.45].forEach((fx, idx) => {
+        const flamePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.35), fireShaderMat);
+        flamePlane.position.set(fx, 0.88, 0.58 + (idx === 1 ? 0.06 : 0));
+        flamePlane.rotation.y = (idx - 1) * 0.22;
+        fp.add(flamePlane);
+      });
+
+      for (let i = 0; i < 64; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: fireTex,
+          color: i % 3 === 0 ? '#fff2b2' : (i % 3 === 1 ? '#ff9429' : '#ff4d1a'),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        }));
+        sp.userData = { offset: Math.random() * 10, speed: 0.85 + Math.random() * 1.25, baseX: (Math.random() - 0.5) * 1.75 };
+        fp.add(sp);
+        fireParticles.push(sp);
+      }
+
+      // Chispas ascendentes hiperrealistas
+      for (let i = 0; i < 24; i++) {
+        const ember = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: fireTex,
+          color: '#ffd166',
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false
+        }));
+        ember.userData = { offset: Math.random() * 12, speed: 0.55 + Math.random() * 0.75, baseX: (Math.random() - 0.5) * 1.9 };
+        fp.add(ember);
+        emberParticles.push(ember);
+      }
+
+      scene.add(fp);
+    }
+
+    function buildChristmasTree() {
+      const tree = new THREE.Group();
+      tree.position.set(0, 0, -1.2);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.5, 1.2, 12),
+        new THREE.MeshStandardMaterial({ color: '#472a18', roughness: 0.9 })
+      );
+      trunk.position.y = 0.6;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const pineMat = new THREE.MeshStandardMaterial({ color: '#16452c', roughness: 0.86 });
+      const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f2eb', roughness: 0.9 });
+      [
+        { y: 1.85, r: 2.55, h: 2.15 },
+        { y: 3.15, r: 2.02, h: 1.95 },
+        { y: 4.35, r: 1.45, h: 1.72 },
+        { y: 5.3, r: 0.92, h: 1.35 }
+      ].forEach(t => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 22), pineMat);
+        cone.position.y = t.y;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        tree.add(cone);
+
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.44, t.h * 0.34, 14), snowMat);
+        cap.position.y = t.y + t.h * 0.34;
+        tree.add(cap);
+      });
+
+      // Guirnalda dorada en espiral
+      const garlandPoints = [];
+      for (let i = 0; i <= 80; i++) {
+        const k = i / 80;
+        const angle = k * Math.PI * 8;
+        const r = (1 - k * 0.82) * 2.15;
+        garlandPoints.push(new THREE.Vector3(Math.cos(angle) * r, 1.05 + k * 4.55, Math.sin(angle) * r));
+      }
+      const garland = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(garlandPoints), 90, 0.065, 8, false),
+        new THREE.MeshStandardMaterial({ color: '#f3d26b', metalness: 0.72, roughness: 0.22 })
+      );
+      tree.add(garland);
+
+      // Esferas y luces cálidas del árbol
+      const lightColors = ['#ffd966', '#ff4d5e', '#6ee7b7', '#93c5fd', '#fde68a'];
+      for (let i = 0; i < 42; i++) {
+        const k = i / 42;
+        const angle = i * 2.39996;
+        const r = (1 - k * 0.78) * 1.92;
+        const colorHex = lightColors[i % lightColors.length];
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 12, 12),
+          new THREE.MeshStandardMaterial({
+            color: colorHex,
+            emissive: colorHex,
+            emissiveIntensity: 0.85,
+            roughness: 0.2,
+            metalness: 0.35
+          })
+        );
+        bulb.position.set(Math.cos(angle) * r, 1.15 + k * 4.35, Math.sin(angle) * r);
+        bulb.userData = { phase: i * 0.55 };
+        tree.add(bulb);
+        treeLights.push(bulb);
+      }
+
+      // Estrella dorada en la punta del árbol
+      const topper = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42, 0),
+        new THREE.MeshStandardMaterial({ color: '#ffe07d', emissive: '#d49b1a', emissiveIntensity: 0.9, roughness: 0.2 })
+      );
+      topper.position.y = 6.22;
+      tree.add(topper);
+
+      scene.add(tree);
+    }
+
+    // Santa Claus inspirado en la imagen de referencia (tierno, expresivo, brazos abiertos y SIEMPRE feliz)
+    function buildSantaClaus() {
+      santaGroup = new THREE.Group();
+      santaGroup.position.set(-2.55, 0, 1.85);
+      santaGroup.rotation.y = 0.42;
+      santaGroup.userData = { type: 'santa' };
+
+      const velvetMat = new THREE.MeshStandardMaterial({ map: createVelvetTexture(), roughness: 0.62 });
+      const furMat = new THREE.MeshStandardMaterial({ map: createFurTexture('#f9f4ea'), roughness: 0.92 });
+      const beardMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#fff8ec',
+        emissiveIntensity: 0.45,
+        roughness: 0.78
+      });
+      const skinMat = new THREE.MeshStandardMaterial({ color: '#f8cbb0', roughness: 0.68 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#f3d27a', metalness: 0.65, roughness: 0.25 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: '#2b1b17', roughness: 0.42 });
+
+      // Abrigo / cuerpo redondeado
+      const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.84, 1.48, 24), velvetMat);
+      coat.position.y = 0.92;
+      coat.castShadow = true;
+      santaGroup.add(coat);
+
+      // Borde inferior blanco esponjoso
+      const hemFur = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.14, 14, 28), furMat);
+      hemFur.rotation.x = Math.PI / 2;
+      hemFur.position.y = 0.34;
+      santaGroup.add(hemFur);
+
+      // Cinturón y hebilla dorada cuadrada estilo ilustración
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.73, 0.21, 24), bootMat);
+      belt.position.y = 0.9;
+      santaGroup.add(belt);
+      const buckleOuter = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.14), goldMat);
+      buckleOuter.position.set(0, 0.9, 0.69);
+      const buckleInner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.16), bootMat);
+      buckleInner.position.set(0, 0.9, 0.7);
+      const buckleTongue = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.17), goldMat);
+      buckleTongue.position.set(0, 0.9, 0.7);
+      santaGroup.add(buckleOuter, buckleInner, buckleTongue);
+
+      // Botas
+      [-0.31, 0.31].forEach(x => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.44), bootMat);
+        boot.position.set(x, 0.13, 0.08);
+        boot.castShadow = true;
+        santaGroup.add(boot);
+      });
+
+      // Brazos abiertos en señal de bienvenida (como en la imagen)
+      santaLeftArm = new THREE.Group();
+      santaLeftArm.position.set(-0.68, 1.42, 0);
+      const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 12), velvetMat);
+      lSleeve.rotation.z = 1.05;
+      lSleeve.position.set(-0.28, 0.12, 0.04);
+      const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.165, 16, 28), beardMat);
+      lCuff.position.set(-0.54, 0.26, 0.09);
+      lCuff.rotation.y = 0.78;
+      lCuff.rotation.x = 0.28;
+      const lCuffPuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), beardMat);
+      lCuffPuff.position.set(-0.57, 0.28, 0.16);
+      const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
+      lGlove.position.set(-0.72, 0.38, 0.11);
+      santaLeftArm.add(lSleeve, lCuff, lCuffPuff, lGlove);
+      santaGroup.add(santaLeftArm);
+
+      santaRightArm = new THREE.Group();
+      santaRightArm.position.set(0.68, 1.42, 0);
+      const rSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 12), velvetMat);
+      rSleeve.rotation.z = -1.05;
+      rSleeve.position.set(0.28, 0.12, 0.04);
+      const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.165, 16, 28), beardMat);
+      rCuff.position.set(0.54, 0.26, 0.09);
+      rCuff.rotation.y = -0.78;
+      rCuff.rotation.x = 0.28;
+      const rCuffPuff = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), beardMat);
+      rCuffPuff.position.set(0.57, 0.28, 0.16);
+      const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
+      rGlove.position.set(0.72, 0.38, 0.11);
+      santaRightArm.add(rSleeve, rCuff, rCuffPuff, rGlove);
+      santaGroup.add(santaRightArm);
+
+      // Cabeza + Ojos grandes brillantes + Cejas blancas + Nariz cereza + Bigote rizado + Boca feliz
+      santaHeadGroup = new THREE.Group();
+      santaHeadGroup.position.set(0, 2.04, 0);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.49, 26, 26), skinMat);
+      head.castShadow = true;
+      santaHeadGroup.add(head);
+
+      // Cejas blancas esponjosas
+      [-0.2, 0.2].forEach(x => {
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.11, 6, 10), furMat);
+        brow.rotation.z = Math.PI / 2 + (x < 0 ? 0.18 : -0.18);
+        brow.position.set(x, 0.22, 0.42);
+        santaHeadGroup.add(brow);
+      });
+
+      // Mejillas rosadas tiernas
+      const cheekMat = new THREE.MeshBasicMaterial({ color: '#ff6b81', transparent: true, opacity: 0.72 });
+      [-0.31, 0.31].forEach(x => {
+        const ch = new THREE.Mesh(new THREE.CircleGeometry(0.105, 18), cheekMat);
+        ch.position.set(x, -0.02, 0.41);
+        santaHeadGroup.add(ch);
+      });
+
+      // Ojos grandes brillantes con doble destello
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#1b100e', roughness: 0.08 });
+      [-0.18, 0.18].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 16), eyeMat);
+        eye.position.set(x, 0.08, 0.42);
+        const glint1 = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint1.position.set(x + 0.03, 0.12, 0.485);
+        const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint2.position.set(x - 0.025, 0.05, 0.49);
+        santaHeadGroup.add(eye, glint1, glint2);
+      });
+
+      // Boca abierta y feliz (permanente)
+      const mouth = new THREE.Mesh(
+        new THREE.CircleGeometry(0.085, 16),
+        new THREE.MeshStandardMaterial({ color: '#5c1119', roughness: 0.5 })
+      );
+      mouth.scale.set(1.15, 0.9, 1);
+      mouth.position.set(0, -0.16, 0.44);
+      const tongue = new THREE.Mesh(
+        new THREE.CircleGeometry(0.05, 12),
+        new THREE.MeshStandardMaterial({ color: '#e5596a', roughness: 0.5 })
+      );
+      tongue.position.set(0, -0.19, 0.445);
+      santaHeadGroup.add(mouth, tongue);
+
+      // Nariz cereza roja brillante
+      const nose = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 16, 16),
+        new THREE.MeshStandardMaterial({ color: '#d92638', roughness: 0.25, metalness: 0.1 })
+      );
+      nose.position.set(0, 0.01, 0.49);
+      santaHeadGroup.add(nose);
+
+      // Bigote blanco rizado estilo ilustración
+      const mustacheMat = furMat;
+      const mLeft = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.068, 12, 20, Math.PI * 1.25), mustacheMat);
+      mLeft.position.set(-0.12, -0.09, 0.51);
+      mLeft.rotation.z = 0.35;
+      const mRight = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.068, 12, 20, Math.PI * 1.25), mustacheMat);
+      mRight.position.set(0.12, -0.09, 0.51);
+      mRight.rotation.y = Math.PI;
+      mRight.rotation.z = 0.35;
+      santaHeadGroup.add(mLeft, mRight);
+
+      // Barba esponjosa envolvente con escote central en V como la imagen
+      const beardCore = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 20), beardMat);
+      beardCore.scale.set(1.22, 0.86, 0.92);
+      beardCore.position.set(0, -0.36, 0.27);
+      santaHeadGroup.add(beardCore);
+
+      for (let i = 0; i < 29; i++) {
+        const t = i / 28;
+        const a = Math.PI + t * Math.PI;
+        const centerDip = Math.cos((t - 0.5) * Math.PI);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.21 + (i % 2) * 0.045, 16, 16), beardMat);
+        puff.position.set(
+          Math.cos(a) * 0.52,
+          -0.25 + Math.sin(a) * 0.28 - centerDip * 0.11,
+          0.3 + Math.sin(a) * 0.34
+        );
+        santaHeadGroup.add(puff);
+      }
+
+      // Gorro inclinado con borde y pompón
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.135, 14, 28), furMat);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.y = 0.3;
+      santaHeadGroup.add(brim);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.98, 22), velvetMat);
+      cap.position.set(-0.16, 0.72, -0.05);
+      cap.rotation.z = 0.44;
+      santaHeadGroup.add(cap);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 14), furMat);
+      pom.position.set(-0.48, 1.08, -0.06);
+      santaHeadGroup.add(pom);
+
+      santaGroup.add(santaHeadGroup);
+      scene.add(santaGroup);
+    }
+
+    // Oso de peluche hiperrealista y tierno (inspirado en 3d-gift_2.html)
+    function buildTeddyBear() {
+      bearGroup = new THREE.Group();
+      bearGroup.position.set(2.55, 0, 1.85);
+      bearGroup.rotation.y = -0.42;
+      bearGroup.userData = { type: 'bear' };
+
+      const furMat = new THREE.MeshStandardMaterial({ map: createFurTexture('#9d6542'), roughness: 0.88 });
+      const creamMat = new THREE.MeshStandardMaterial({ map: createFurTexture('#ead2b5'), roughness: 0.88 });
+      const scarfMat = new THREE.MeshStandardMaterial({ color: '#9e1925', roughness: 0.75 });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 22, 22), furMat);
+      body.scale.set(1.02, 1.14, 0.92);
+      body.position.y = 0.66;
+      body.castShadow = true;
+      bearGroup.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 16), creamMat);
+      belly.position.set(0, 0.62, 0.36);
+      bearGroup.add(belly);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.47, 22, 22), furMat);
+      head.position.set(0, 1.48, 0);
+      head.castShadow = true;
+      bearGroup.add(head);
+
+      [-0.37, 0.37].forEach(x => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 14), furMat);
+        ear.position.set(x, 1.86, 0);
+        const inner = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), creamMat);
+        inner.position.set(x, 1.86, 0.11);
+        bearGroup.add(ear, inner);
+      });
+
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 14), creamMat);
+      snout.scale.set(1.22, 0.92, 0.82);
+      snout.position.set(0, 1.38, 0.41);
+      bearGroup.add(snout);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), new THREE.MeshStandardMaterial({ color: '#21140d', roughness: 0.3 }));
+      nose.position.set(0, 1.42, 0.54);
+      bearGroup.add(nose);
+
+      [-0.16, 0.16].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), new THREE.MeshStandardMaterial({ color: '#140f0c', roughness: 0.12 }));
+        eye.position.set(x, 1.54, 0.42);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint.position.set(x + 0.02, 1.565, 0.465);
+        bearGroup.add(eye, glint);
+      });
+
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.1, 12, 24), scarfMat);
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.y = 1.1;
+      bearGroup.add(scarf);
+
+      bearLeftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.38, 8, 12), furMat);
+      bearLeftArm.position.set(-0.58, 0.88, 0.05);
+      bearLeftArm.rotation.z = 0.45;
+      bearGroup.add(bearLeftArm);
+
+      bearRightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.38, 8, 12), furMat);
+      bearRightArm.position.set(0.58, 0.88, 0.05);
+      bearRightArm.rotation.z = -0.45;
+      bearGroup.add(bearRightArm);
+
+      [-0.28, 0.28].forEach(x => {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), furMat);
+        foot.scale.set(1, 0.72, 1.35);
+        foot.position.set(x, 0.16, 0.22);
+        bearGroup.add(foot);
+      });
+
+      scene.add(bearGroup);
+    }
+
+    function buildHolidayDecorations() {
+      const decor = new THREE.Group();
+
+      // Estrellas brillantes flotantes (como las de la imagen de referencia)
+      const starMat = new THREE.MeshStandardMaterial({
+        color: '#ff4d5e',
+        emissive: '#d62839',
+        emissiveIntensity: 0.9,
+        roughness: 0.25
+      });
+      [
+        { pos: [-3.9, 2.9, 1.7], s: 0.22 },
+        { pos: [-1.1, 3.3, 2.1], s: 0.18 },
+        { pos: [3.9, 3.0, 1.6], s: 0.2 },
+        { pos: [0.0, 6.7, -1.2], s: 0.26 }
+      ].forEach((cfg, idx) => {
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(cfg.s, 0), starMat);
+        st.scale.set(1, 1.35, 0.35);
+        st.position.set(...cfg.pos);
+        st.userData = { phase: idx * 1.4 };
+        decor.add(st);
+        sparkleStars.push(st);
+      });
+
+      // Bastones de caramelo decorativos a los lados del árbol
+      const caneMat = new THREE.MeshStandardMaterial({ color: '#f9f4ea', roughness: 0.4 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: '#c91c2b', roughness: 0.4 });
+      [-2.15, 2.15].forEach((x, idx) => {
+        const cane = new THREE.Group();
+        cane.position.set(x, 0, -0.2);
+        cane.rotation.y = idx === 0 ? 0.35 : -0.35;
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.65, 12), caneMat);
+        stick.position.y = 0.82;
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 10, 18, Math.PI), stripeMat);
+        hook.position.set(0.22, 1.65, 0);
+        cane.add(stick, hook);
+        decor.add(cane);
+      });
+
+      // Coronas navideñas en la pared trasera
+      [-4.6, 4.6].forEach(x => {
+        const wreath = new THREE.Mesh(
+          new THREE.TorusGeometry(0.75, 0.18, 12, 24),
+          new THREE.MeshStandardMaterial({ color: '#185233', roughness: 0.88 })
+        );
+        wreath.position.set(x, 4.5, -6.32);
+        const bow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.24, 0.16),
+          new THREE.MeshStandardMaterial({ color: '#c91c2b', roughness: 0.5 })
+        );
+        bow.position.set(x, 5.24, -6.22);
+        decor.add(wreath, bow);
+      });
+
+      // Guirnalda superior con luces de colores en la pared trasera
+      const bannerWire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 15.5, 8),
+        new THREE.MeshBasicMaterial({ color: '#2a2a2a' })
+      );
+      bannerWire.rotation.z = Math.PI / 2;
+      bannerWire.position.set(0, 6.35, -6.25);
+      decor.add(bannerWire);
+      for (let i = -7; i <= 7; i++) {
+        const col = i % 3 === 0 ? '#ffd166' : (i % 3 === 1 ? '#ef476f' : '#06d6a0');
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 10, 10),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.15 })
+        );
+        bulb.position.set(i * 1.05, 6.26 - Math.abs(i) * 0.03, -6.18);
+        decor.add(bulb);
+      }
+
+      // Muñeco de nieve decorativo a la derecha del fondo
+      const snowman = new THREE.Group();
+      snowman.position.set(4.15, 0, -2.5);
+      snowman.rotation.y = -0.5;
+      const snowMat = new THREE.MeshStandardMaterial({ color: '#f8f6f0', roughness: 0.85 });
+      const smBase = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), snowMat);
+      smBase.position.y = 0.56;
+      const smMid = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), snowMat);
+      smMid.position.y = 1.32;
+      const smHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), snowMat);
+      smHead.position.y = 1.92;
+      const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 10), new THREE.MeshStandardMaterial({ color: '#f97316' }));
+      carrot.rotation.x = Math.PI / 2;
+      carrot.position.set(0, 1.92, 0.34);
+      const smHat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.34, 14), new THREE.MeshStandardMaterial({ color: '#1f2937' }));
+      smHat.position.y = 2.28;
+      snowman.add(smBase, smMid, smHead, carrot, smHat);
+      decor.add(snowman);
+
+      // Regalos decorativos laterales bajo el árbol
+      const sideGifts = [
+        { pos: [-1.85, 0.32, 0.75], size: [0.64, 0.64, 0.64], color: '#2b6cb0' },
+        { pos: [1.85, 0.28, 0.75], size: [0.56, 0.56, 0.56], color: '#9b2c5a' },
+        { pos: [-1.35, 0.24, 1.45], size: [0.48, 0.48, 0.48], color: '#d4a635' }
+      ];
+      sideGifts.forEach(g => {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(...g.size),
+          new THREE.MeshStandardMaterial({ color: g.color, roughness: 0.45 })
+        );
+        box.position.set(...g.pos);
+        box.castShadow = true;
+        const rib = new THREE.Mesh(
+          new THREE.BoxGeometry(g.size[0] + 0.04, g.size[1] + 0.04, 0.1),
+          new THREE.MeshStandardMaterial({ color: '#f7e5a8', metalness: 0.5, roughness: 0.25 })
+        );
+        rib.position.set(...g.pos);
+        decor.add(box, rib);
+      });
+
+      scene.add(decor);
+    }
+
+    function rebuildInteractables() {
+      if (!interactablesGroup) return;
+      while (interactablesGroup.children.length > 0) {
+        interactablesGroup.remove(interactablesGroup.children[0]);
+      }
+      parchmentMeshes = [];
+      stackedBoxMeshes = [];
+
+      const count = Math.max(1, appState.participants.length);
+
+      // 1. Pergaminos flotantes alrededor
+      appState.participants.forEach((p, idx) => {
+        const angle = (idx / count) * Math.PI * 2 + 0.45;
+        const pGroup = new THREE.Group();
+        const r = 4.2;
+        const baseY = 2.8 + (idx % 2) * 0.7;
+        pGroup.position.set(Math.cos(angle) * r, baseY, Math.sin(angle) * r);
+        pGroup.userData = { type: 'parchment', participantId: p.id, baseY, phase: idx * 1.15 };
+
+        const card = new THREE.Mesh(
+          new THREE.BoxGeometry(1.48, 0.56, 0.06),
+          new THREE.MeshStandardMaterial({ map: createLabelTexture(p.name), roughness: 0.5 })
+        );
+        card.castShadow = true;
+        pGroup.add(card);
+        interactablesGroup.add(pGroup);
+        parchmentMeshes.push(pGroup);
+      });
+
+      // 2. Cajas de deseos APILADAS AL FRENTE DEL ÁRBOL
+      const wishOwners = appState.participants.filter(p => (appState.wishlists[p.id] || []).length > 0);
+      const boxColors = ['#a61b29', '#1b663f', '#d4a635', '#2a5a8a', '#7c2d6e'];
+      const cols = 3;
+      const boxSize = 0.66;
+      const gapX = 0.78;
+      const frontZ = 2.45;
+
+      wishOwners.forEach((p, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const x = (col - (Math.min(wishOwners.length, cols) - 1) / 2) * gapX;
+        const y = row * 0.64;
+
+        const gGroup = new THREE.Group();
+        gGroup.position.set(x, y, frontZ);
+        gGroup.userData = { type: 'stacked_box', participantId: p.id };
+
+        const mat = new THREE.MeshStandardMaterial({ color: boxColors[idx % boxColors.length], roughness: 0.42 });
+        const ribbonMat = new THREE.MeshStandardMaterial({ color: '#f3d26b', metalness: 0.5, roughness: 0.25 });
+
+        const box = new THREE.Mesh(new THREE.BoxGeometry(boxSize, 0.52, boxSize), mat);
+        box.position.y = 0.26;
+        box.castShadow = true;
+        gGroup.add(box);
+
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(boxSize + 0.06, 0.12, boxSize + 0.06), mat);
+        lid.position.y = 0.54;
+        gGroup.add(lid);
+
+        const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.62, boxSize + 0.08), ribbonMat);
+        r1.position.y = 0.29;
+        const r2 = new THREE.Mesh(new THREE.BoxGeometry(boxSize + 0.08, 0.62, 0.11), ribbonMat);
+        r2.position.y = 0.29;
+        gGroup.add(r1, r2);
+
+        const tag = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.68, 0.26),
+          new THREE.MeshBasicMaterial({ map: createLabelTexture(p.name, '#fff7e0', '#5c1219', '#dfb443'), side: THREE.DoubleSide })
+        );
+        tag.material.map = createLabelTexture(p.name, '#fff7e0', '#000000', '#dfb443');
+        tag.scale.set(1.16, 1.38, 1);
+        tag.position.set(0, 0.24, boxSize / 2 + 0.045);
+        gGroup.add(tag);
+
+        interactablesGroup.add(gGroup);
+        stackedBoxMeshes.push(gGroup);
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock ? clock.getDelta() : 0.016);
+      const t = clock ? clock.getElapsedTime() : 0;
+
+      if (fireLight) fireLight.intensity = 3.6 + Math.sin(t * 11) * 0.65 + Math.cos(t * 19) * 0.25;
+      if (fireShaderMat) fireShaderMat.uniforms.uTime.value = t;
+      fireParticles.forEach(sp => {
+        const life = ((t * sp.userData.speed + sp.userData.offset) % 1.45) / 1.45;
+        sp.position.set(
+          sp.userData.baseX * (1 - life * 0.25) + Math.sin(t * 5.2 + sp.userData.offset) * 0.16,
+          0.36 + life * 1.28,
+          0.56 + Math.sin(life * Math.PI) * 0.18
+        );
+        const s = Math.sin(life * Math.PI) * 0.85 + 0.12;
+        sp.scale.set(s, s * 1.35, 1);
+        sp.material.opacity = (1 - life) * 0.95;
+      });
+
+      emberParticles.forEach(sp => {
+        const life = ((t * sp.userData.speed + sp.userData.offset) % 2.4) / 2.4;
+        sp.position.set(
+          sp.userData.baseX + Math.sin(t * 3.1 + sp.userData.offset) * 0.42,
+          0.45 + life * 2.35,
+          0.65 + Math.cos(t * 2.5 + sp.userData.offset) * 0.22
+        );
+        const s = (1 - life) * 0.14 + 0.03;
+        sp.scale.set(s, s, 1);
+        sp.material.opacity = (1 - life) * 0.9;
+      });
+
+      sparkleStars.forEach(st => {
+        st.rotation.y = t * 1.6 + st.userData.phase;
+        const pulse = 0.85 + 0.25 * Math.sin(t * 3.2 + st.userData.phase);
+        st.scale.set(pulse, pulse * 1.35, 0.35);
+      });
+
+      treeLights.forEach(b => {
+        const pulse = 0.65 + 0.35 * Math.sin(t * 2.8 + b.userData.phase);
+        b.material.emissiveIntensity = pulse * 0.95;
+      });
+
+      parchmentMeshes.forEach(p => {
+        p.position.y = p.userData.baseY + Math.sin(t * 1.6 + p.userData.phase) * 0.14;
+        p.lookAt(camera.position);
+      });
+
+      // Santa SIEMPRE feliz (asiente al pensar y baila al celebrar)
+      if (santaGroup && santaHeadGroup) {
+        if (celebrateTimer > 0) {
+          santaGroup.position.y = Math.abs(Math.sin(t * 10)) * 0.55;
+          santaGroup.rotation.y = 0.42 + Math.sin(t * 5) * 0.5;
+          santaLeftArm.rotation.z = 1.9 + Math.sin(t * 12) * 0.45;
+          santaRightArm.rotation.z = -1.9 - Math.sin(t * 12) * 0.45;
+          santaHeadGroup.rotation.z = Math.sin(t * 8) * 0.14;
+        } else if (santaThinking) {
+          santaGroup.position.y = Math.sin(t * 4) * 0.05;
+          santaHeadGroup.rotation.x = Math.sin(t * 5.2) * 0.18;
+          santaHeadGroup.rotation.z = Math.sin(t * 3.1) * 0.12;
+          santaLeftArm.rotation.z = 0.35;
+          santaRightArm.rotation.z = -1.75;
+          santaRightArm.rotation.x = -0.82;
+        } else {
+          santaGroup.position.y = Math.sin(t * 1.8) * 0.02;
+          santaGroup.rotation.y = 0.42 + Math.sin(t * 0.9) * 0.08;
+          santaHeadGroup.rotation.set(0, 0, Math.sin(t * 1.5) * 0.04);
+          santaLeftArm.rotation.z = Math.sin(t * 2) * 0.08;
+          santaRightArm.rotation.z = -Math.sin(t * 2) * 0.08;
+          santaRightArm.rotation.x = 0;
+        }
+      }
+
+      // Osito baila al celebrar
+      if (bearGroup) {
+        if (celebrateTimer > 0) {
+          bearGroup.position.y = Math.abs(Math.sin(t * 11)) * 0.72;
+          bearGroup.rotation.y += dt * 5.8;
+          bearLeftArm.rotation.z = 2.4 + Math.sin(t * 14) * 0.45;
+          bearRightArm.rotation.z = -2.4 - Math.sin(t * 14) * 0.45;
+        } else {
+          bearGroup.position.y = Math.sin(t * 2.1) * 0.02;
+          bearGroup.rotation.y = -0.42 + Math.sin(t * 1.1) * 0.1;
+          bearLeftArm.rotation.z = 0.45 + Math.sin(t * 2.2) * 0.12;
+          bearRightArm.rotation.z = -0.6 + Math.sin(t * 3.1) * 0.25;
+        }
+      }
+
+      if (celebrateTimer > 0) celebrateTimer = Math.max(0, celebrateTimer - dt);
+
+      if (cameraTargetPos && cameraTargetLook) {
+        camera.position.lerp(cameraTargetPos, 0.06);
+        controls.target.lerp(cameraTargetLook, 0.06);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function triggerCelebrateDance(seconds, message) {
+      const dur = Math.max(1, Number(seconds) || 5);
+      celebrateTimer = dur;
+      playCelebrationChimes();
+      launchConfettiBurst(260);
+      if (confettiIntervalId) clearInterval(confettiIntervalId);
+      let ticks = 0;
+      confettiIntervalId = setInterval(() => {
+        ticks++;
+        launchConfettiBurst(120);
+        if (ticks >= Math.min(8, Math.floor(dur / 1.1))) {
+          clearInterval(confettiIntervalId);
+          confettiIntervalId = null;
+        }
+      }, 950);
+
+      const banner = document.getElementById('stage-banner');
+      document.getElementById('stage-status').textContent = '¡Fiesta Navideña!';
+      document.getElementById('stage-message').textContent = message || '¡El Osito y Santa están bailando!';
+      document.getElementById('stage-progress').style.width = '100%';
+      banner.classList.remove('hidden');
+      setTimeout(() => banner.classList.add('hidden'), dur * 1000);
+    }
+
+    // =========================================================
+    // PIN 4 DÍGITOS + ZOOM A SANTA + BAILE DEL OSITO
+    // =========================================================
+    let activeParticipantId = null;
+    let enteredPin = '';
+
+    function openPinModal(participantId) {
+      if (!appState.drawCompleted) {
+        showToast('El sorteo aún no se ha realizado. Pide al organizador que lo ejecute.', 'error');
+        return;
+      }
+      const p = appState.participants.find(x => x.id === participantId);
+      if (!p) return;
+      activeParticipantId = p.id;
+      enteredPin = '';
+      document.getElementById('pin-participant-name').textContent = p.name;
+      document.getElementById('pin-feedback').textContent = '';
+      updatePinDots();
+      document.getElementById('pin-modal').classList.remove('hidden');
+      document.getElementById('pin-modal').classList.add('flex');
+    }
+
+    function closePinModal() {
+      document.getElementById('pin-modal').classList.add('hidden');
+      document.getElementById('pin-modal').classList.remove('flex');
+    }
+
+    function updatePinDots() {
+      const dots = document.getElementById('pin-dots');
+      dots.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const d = document.createElement('div');
+        d.className = `w-4 h-4 rounded-full border transition ${i < enteredPin.length ? 'bg-gold border-gold scale-110 shadow-[0_0_8px_#dfb443]' : 'bg-white/10 border-gold/35'}`;
+        dots.appendChild(d);
+      }
+    }
+
+    async function verifyPinAndSequence() {
+      if (!activeParticipantId) return;
+      const limit = rateLimits[activeParticipantId];
+      if (limit && limit.lockedUntil > Date.now()) {
+        const secs = Math.ceil((limit.lockedUntil - Date.now()) / 1000);
+        document.getElementById('pin-feedback').textContent = `Bloqueado. Espera ${secs}s.`;
+        return;
+      }
+      if (enteredPin.length !== 4) {
+        document.getElementById('pin-feedback').textContent = 'Ingresa los 4 dígitos de tu PIN.';
+        return;
+      }
+
+      const p = appState.participants.find(x => x.id === activeParticipantId);
+      const hash = await sha256(enteredPin);
+      if (p && hash === p.pinHash) {
+        rateLimits[p.id] = { fails: 0, lockedUntil: 0 };
+        closePinModal();
+        runSantaZoomAndBearDance(p.id);
+      } else {
+        const cur = rateLimits[activeParticipantId] || { fails: 0, lockedUntil: 0 };
+        cur.fails += 1;
+        if (cur.fails >= 5) {
+          cur.lockedUntil = Date.now() + 60 * 1000;
+          document.getElementById('pin-feedback').textContent = '5 fallos. Bloqueado 60 segundos.';
+        } else {
+          document.getElementById('pin-feedback').textContent = `PIN incorrecto (${cur.fails}/5)`;
+        }
+        rateLimits[activeParticipantId] = cur;
+        playTone(180, 0.25, 'sawtooth', 0.07);
+        const card = document.getElementById('pin-card');
+        card.classList.remove('shake-error');
+        void card.offsetWidth;
+        card.classList.add('shake-error');
+        enteredPin = '';
+        updatePinDots();
+      }
+    }
+
+    function runSantaZoomAndBearDance(giverId) {
+      const thinkSec = Math.max(1, Number(appState.thinkingSeconds) || 3);
+      const danceSec = Math.max(1, Number(appState.danceSeconds) || 5);
+      const receiver = appState.participants.find(p => p.id === appState.assignments[giverId]);
+
+      // Zoom directo a Santa Claus (manteniendo su cara feliz)
+      santaThinking = true;
+      cameraTargetPos = new THREE.Vector3(-2.55, 2.35, 5.4);
+      cameraTargetLook = new THREE.Vector3(-2.55, 1.95, 1.85);
+
+      const banner = document.getElementById('stage-banner');
+      const statusEl = document.getElementById('stage-status');
+      const msgEl = document.getElementById('stage-message');
+      const progEl = document.getElementById('stage-progress');
+
+      banner.classList.remove('hidden');
+      statusEl.textContent = `Santa está pensando (${thinkSec}s)…`;
+      statusEl.textContent = 'Santa está pensando…';
+      msgEl.textContent = 'Ho, ho, ho, déjame pensar quién te tocará este año…';
+      progEl.style.width = '0%';
+
+      const start = Date.now();
+      const thinkTimer = setInterval(() => {
+        const pct = Math.min(100, ((Date.now() - start) / (thinkSec * 1000)) * 100);
+        progEl.style.width = pct + '%';
+        if (pct >= 100) {
+          clearInterval(thinkTimer);
+          santaThinking = false;
+          cameraTargetPos = defaultCamPos.clone();
+          cameraTargetLook = defaultCamLook.clone();
+
+          // Baile prolongado del osito + confeti ANTES de abrir el modal
+          const revealText = receiver ? `Lo he decidido… tu amigo secreto es ${receiver.name}` : 'Lo he decidido…';
+          statusEl.textContent = '¡Decisión lista!';
+          msgEl.textContent = revealText;
+          triggerCelebrateDance(danceSec, revealText);
+
+          setTimeout(() => {
+            banner.classList.add('hidden');
+            openRevealModal(giverId);
+          }, danceSec * 1000);
+        }
+      }, 60);
+    }
+
+    function openRevealModal(giverId) {
+      activeParticipantId = giverId;
+      const giver = appState.participants.find(p => p.id === giverId);
+      const receiver = appState.participants.find(p => p.id === appState.assignments[giverId]);
+
+      document.getElementById('reveal-user-name').textContent = giver ? giver.name : '';
+      document.getElementById('reveal-assigned-name').textContent = receiver ? receiver.name : 'Sin asignar';
+
+      const myWishes = appState.wishlists[giverId] || [];
+      document.getElementById('my-wish-1').value = myWishes[0] || '';
+      document.getElementById('my-wish-2').value = myWishes[1] || '';
+      document.getElementById('my-wish-3').value = myWishes[2] || '';
+
+      document.getElementById('reveal-modal').classList.remove('hidden');
+      document.getElementById('reveal-modal').classList.add('flex');
+    }
+
+    function closeRevealModal() {
+      document.getElementById('reveal-modal').classList.add('hidden');
+      document.getElementById('reveal-modal').classList.remove('flex');
+    }
+
+    function openGiftBoxModal(ownerId) {
+      const owner = appState.participants.find(p => p.id === ownerId);
+      if (!owner) return;
+      document.getElementById('gift-box-owner').textContent = owner.name;
+      const list = document.getElementById('gift-box-ideas-list');
+      list.innerHTML = '';
+      const wishes = appState.wishlists[ownerId] || [];
+      if (wishes.length === 0) {
+        list.innerHTML = '<div class="glass-subtle rounded-2xl p-4 text-xs text-cream/75 text-center">Sin deseos guardados.</div>';
+      } else {
+        wishes.forEach((w, idx) => {
+          const row = document.createElement('div');
+          row.className = 'glass-subtle rounded-2xl p-3.5 text-sm text-cream flex items-center gap-2.5';
+          row.innerHTML = `<span class="text-gold font-bold">${idx + 1}.</span><span>${w}</span>`;
+          list.appendChild(row);
+        });
+      }
+      document.getElementById('gift-box-modal').classList.remove('hidden');
+      document.getElementById('gift-box-modal').classList.add('flex');
+    }
+
+    function closeGiftBoxModal() {
+      document.getElementById('gift-box-modal').classList.add('hidden');
+      document.getElementById('gift-box-modal').classList.remove('flex');
+    }
+
+    // =========================================================
+    // ORGANIZADOR: REGISTRO, LOGIN, EDICIÓN, EXCLUSIONES, FORZADOS
+    // =========================================================
+    function openAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('admin-register-view').classList.add('hidden');
+      document.getElementById('admin-auth-view').classList.add('hidden');
+      document.getElementById('admin-dashboard-view').classList.add('hidden');
+
+      if (adminLoggedIn) {
+        document.getElementById('admin-dashboard-view').classList.remove('hidden');
+        renderAdminDashboard();
+      } else if (!adminAuth) {
+        document.getElementById('admin-register-view').classList.remove('hidden');
+        document.getElementById('reg-admin-user').focus();
+      } else {
+        document.getElementById('admin-auth-view').classList.remove('hidden');
+        document.getElementById('admin-user-input').focus();
+      }
+    }
+
+    function closeAdminModal() {
+      adminLoggedIn = false;
+      document.getElementById('admin-user-input').value = '';
+      document.getElementById('admin-pass-input').value = '';
+      document.getElementById('admin-auth-error').textContent = '';
+      document.getElementById('admin-modal').classList.add('hidden');
+      document.getElementById('admin-modal').classList.remove('flex');
+    }
+
+    function renderAdminDashboard() {
+      const pList = document.getElementById('admin-participants-list');
+      pList.innerHTML = '';
+      appState.participants.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'glass-subtle rounded-2xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2';
+        row.innerHTML = `
+          <input type="text" value="${p.name}" data-field="name" class="flex-1 rounded-xl bg-black/40 border border-gold/25 px-3 py-1.5 text-sm text-cream" />
+          <input type="tel" value="${p.phone || ''}" data-field="phone" placeholder="Teléfono" class="sm:w-48 rounded-xl bg-black/40 border border-gold/25 px-3 py-1.5 text-sm text-cream" />
+          <button type="button" data-save class="px-3.5 py-1.5 rounded-xl bg-pine text-cream text-xs font-semibold">Guardar</button>
+          <button type="button" data-del class="px-3 py-1.5 rounded-xl bg-crimson/80 text-cream text-xs font-semibold">Eliminar</button>
+        `;
+        row.querySelector('[data-save]').addEventListener('click', () => {
+          p.name = row.querySelector('[data-field="name"]').value.trim() || p.name;
+          p.phone = row.querySelector('[data-field="phone"]').value.trim();
+          row.querySelector('[data-field="name"]').value = p.name;
+          row.querySelector('[data-field="phone"]').value = p.phone;
+          saveState();
+          syncParticipantDependents();
+          rebuildInteractables();
+          showToast(`Actualizado: ${p.name}`, 'success');
+        });
+        row.querySelector('[data-field="name"]').addEventListener('input', (e) => {
+          p.name = e.target.value;
+          syncParticipantDependents();
+        });
+        row.querySelector('[data-field="name"]').addEventListener('change', (e) => {
+          p.name = e.target.value.trim() || p.name;
+          e.target.value = p.name;
+          saveState();
+          syncParticipantDependents();
+          rebuildInteractables();
+        });
+        row.querySelector('[data-field="phone"]').addEventListener('input', (e) => {
+          p.phone = e.target.value;
+          renderWhatsAppList();
+        });
+        row.querySelector('[data-field="phone"]').addEventListener('change', (e) => {
+          p.phone = e.target.value.trim();
+          saveState();
+          renderWhatsAppList();
+        });
+        row.querySelector('[data-del]').addEventListener('click', () => {
+          appState.participants = appState.participants.filter(x => x.id !== p.id);
+          appState.exclusions = appState.exclusions.filter(e => e.giverId !== p.id && e.receiverId !== p.id);
+          delete appState.forcedAssignments[p.id];
+          delete appState.wishlists[p.id];
+          saveState();
+          renderAdminDashboard();
+          rebuildInteractables();
+        });
+        pList.appendChild(row);
+      });
+
+      ['excl-giver', 'excl-receiver', 'force-giver', 'force-receiver'].forEach(id => {
+        document.getElementById(id).innerHTML = appState.participants.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      });
+
+      const eList = document.getElementById('admin-exclusions-list');
+      eList.innerHTML = appState.exclusions.length === 0 ? '<p class="text-xs text-cream/60">Sin exclusiones.</p>' : '';
+      appState.exclusions.forEach((e, idx) => {
+        const g = appState.participants.find(p => p.id === e.giverId)?.name || '?';
+        const r = appState.participants.find(p => p.id === e.receiverId)?.name || '?';
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-black/30 rounded-xl px-3.5 py-2 text-xs';
+        div.innerHTML = `<span>${g} <strong class="text-rose-300">✕</strong> ${r}</span><button type="button" class="text-rose-300 hover:underline">Quitar</button>`;
+        div.querySelector('button').addEventListener('click', () => {
+          if (bidirectionalExclusions) {
+            appState.exclusions = appState.exclusions.filter(x =>
+              !((x.giverId === e.giverId && x.receiverId === e.receiverId) || (x.giverId === e.receiverId && x.receiverId === e.giverId))
+            );
+          } else {
+            appState.exclusions.splice(idx, 1);
+          }
+          saveState();
+          renderAdminDashboard();
+        });
+        eList.appendChild(div);
+      });
+
+      const fList = document.getElementById('admin-forced-list');
+      fList.innerHTML = '';
+      const fKeys = Object.keys(appState.forcedAssignments || {});
+      if (fKeys.length === 0) fList.innerHTML = '<p class="text-xs text-cream/60">Sin asignaciones forzadas.</p>';
+      fKeys.forEach(gId => {
+        const rId = appState.forcedAssignments[gId];
+        const g = appState.participants.find(p => p.id === gId)?.name || '?';
+        const r = appState.participants.find(p => p.id === rId)?.name || '?';
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-black/30 rounded-xl px-3.5 py-2 text-xs';
+        div.innerHTML = `<span>${g} <strong class="text-emerald-300">→</strong> ${r}</span><button type="button" class="text-rose-300 hover:underline">Quitar</button>`;
+        div.querySelector('button').addEventListener('click', () => {
+          delete appState.forcedAssignments[gId];
+          saveState();
+          renderAdminDashboard();
+        });
+        fList.appendChild(div);
+      });
+
+      document.getElementById('thinking-seconds-input').value = appState.thinkingSeconds || 3;
+      document.getElementById('dance-seconds-input').value = appState.danceSeconds || 5;
+
+      const lockBanner = document.getElementById('draw-lock-banner');
+      const runBtn = document.getElementById('btn-run-draw');
+      if (appState.drawCompleted) {
+        lockBanner.textContent = 'El sorteo fue realizado. Está bloqueado hasta hacer un Reset Total.';
+        runBtn.disabled = true;
+        runBtn.className = 'px-5 py-2.5 rounded-xl bg-white/15 text-cream/50 font-bold text-sm cursor-not-allowed';
+      } else {
+        lockBanner.textContent = 'Listo para ejecutar el sorteo único.';
+        runBtn.disabled = false;
+        runBtn.className = 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-sm hover:brightness-110 transition';
+      }
+
+      // Enlaces wa.me SIN mostrar PINs guardados (solo PIN recién emitido en memoria temporal si aplica)
+      const wList = document.getElementById('admin-whatsapp-list');
+      wList.innerHTML = '';
+      appState.participants.forEach(p => {
+        const cleanPhone = (p.phone || '').replace(/\D/g, '');
+        const issuedPin = tempIssuedPins[p.id];
+        const pinText = issuedPin ? `Tu PIN de 4 dígitos es: ${issuedPin}` : 'Usa el PIN de 4 dígitos que te fue asignado';
+        const msg = encodeURIComponent(`🎄 Hola ${p.name}, entra al Amigo Secreto 3D: ${window.location.href}\n${pinText}`);
+        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+        const row = document.createElement('div');
+        row.className = 'glass-subtle rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="text-sm font-semibold text-cream">${p.name}</div>
+            <div class="text-[11px] text-goldLight/75">PIN: •••• (oculto por seguridad)</div>
+          </div>
+          <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-xs font-semibold">
+            Enviar WhatsApp
+          </a>
+        `;
+        wList.appendChild(row);
+      });
+      renderWhatsAppList();
+    }
+
+    function syncParticipantDependents() {
+      const selects = ['excl-giver', 'excl-receiver', 'force-giver', 'force-receiver'];
+      const prev = selects.map(id => document.getElementById(id).value);
+      const opts = appState.participants.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      selects.forEach((id, idx) => {
+        const el = document.getElementById(id);
+        el.innerHTML = opts;
+        if (prev[idx] && appState.participants.some(p => p.id === prev[idx])) {
+          el.value = prev[idx];
+        }
+      });
+      renderWhatsAppList();
+    }
+
+    function renderWhatsAppList() {
+      const wList = document.getElementById('admin-whatsapp-list');
+      if (!wList) return;
+      wList.innerHTML = '';
+      appState.participants.forEach(p => {
+        const cleanPhone = (p.phone || '').replace(/\D/g, '');
+        const issuedPin = tempIssuedPins[p.id];
+        const pinText = issuedPin ? `Tu PIN de 4 dígitos es: ${issuedPin}` : 'Usa el PIN de 4 dígitos que te fue asignado';
+        const msg = encodeURIComponent(`🎄 Hola ${p.name}, entra al Amigo Secreto 3D: ${window.location.href}\n${pinText}`);
+        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+        const row = document.createElement('div');
+        row.className = 'glass-subtle rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="text-sm font-semibold text-cream">${p.name}</div>
+            <div class="text-[11px] text-goldLight/75">PIN: •••• (oculto por seguridad)</div>
+          </div>
+          <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-pine hover:brightness-110 border border-gold/35 text-cream text-xs font-semibold">
+            Enviar WhatsApp
+          </a>
+        `;
+        wList.appendChild(row);
+      });
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-sound').addEventListener('click', (e) => {
+        soundEnabled = !soundEnabled;
+        e.target.textContent = soundEnabled ? '🔊 Sonido' : '🔇 Silencio';
+      });
+
+      document.getElementById('btn-open-admin').addEventListener('click', openAdminModal);
+      document.getElementById('btn-close-admin').addEventListener('click', closeAdminModal);
+      document.getElementById('admin-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'admin-modal') closeAdminModal();
+      });
+      document.querySelectorAll('[data-toggle-pass]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const input = document.getElementById(btn.dataset.togglePass);
+          if (!input) return;
+          const isPass = input.type === 'password';
+          input.type = isPass ? 'text' : 'password';
+          btn.textContent = isPass ? '🙈' : '👁️';
+        });
+      });
+      document.getElementById('btn-reg-cancel').addEventListener('click', closeAdminModal);
+      document.getElementById('btn-auth-cancel').addEventListener('click', closeAdminModal);
+
+      // Registro inicial admin
+      document.getElementById('admin-register-view').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const user = document.getElementById('reg-admin-user').value.trim();
+        const pw = document.getElementById('reg-admin-pass').value;
+        const pw2 = document.getElementById('reg-admin-pass2').value;
+        const errEl = document.getElementById('admin-reg-error');
+        if (!user) { errEl.textContent = 'Ingresa un usuario.'; return; }
+        const pwErr = validateAdminPassword(pw);
+        if (pwErr) { errEl.textContent = pwErr; return; }
+        if (pw !== pw2) { errEl.textContent = 'Las contraseñas no coinciden.'; return; }
+        adminAuth = { username: user, passwordHash: await sha256(pw) };
+        saveState();
+        adminLoggedIn = true;
+        errEl.textContent = '';
+        showToast('Administrador registrado.', 'success');
+        closeAdminModal();
+      });
+
+      // Cambiar usuario y contraseña poniendo los datos anteriores
+      document.getElementById('change-admin-creds-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const oldUser = document.getElementById('old-admin-user').value.trim();
+        const oldPass = document.getElementById('old-admin-pass').value;
+        const newUser = document.getElementById('new-admin-user').value.trim();
+        const newPass = document.getElementById('new-admin-pass').value;
+        const errEl = document.getElementById('change-admin-error');
+        const oldHash = await sha256(oldPass);
+        if (!adminAuth || oldUser !== adminAuth.username || oldHash !== adminAuth.passwordHash) {
+          errEl.textContent = 'El usuario o contraseña anterior no coinciden.';
+          return;
+        }
+        if (!newUser) {
+          errEl.textContent = 'Ingresa el nuevo usuario.';
+          return;
+        }
+        const pwErr = validateAdminPassword(newPass);
+        if (pwErr) {
+          errEl.textContent = pwErr;
+          return;
+        }
+        adminAuth = { username: newUser, passwordHash: await sha256(newPass) };
+        saveState();
+        errEl.textContent = '';
+        e.target.reset();
+        showToast('Usuario y contraseña actualizados en Supabase.', 'success');
+      });
+
+      // Login admin
+      document.getElementById('admin-auth-view').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const user = document.getElementById('admin-user-input').value.trim();
+        const pw = document.getElementById('admin-pass-input').value;
+        const errEl = document.getElementById('admin-auth-error');
+        const h = await sha256(pw);
+        if (adminAuth && user === adminAuth.username && h === adminAuth.passwordHash) {
+          adminLoggedIn = true;
+          errEl.textContent = '';
+          document.getElementById('admin-auth-view').classList.add('hidden');
+          document.getElementById('admin-dashboard-view').classList.remove('hidden');
+          renderAdminDashboard();
+        } else {
+          errEl.textContent = 'Credenciales incorrectas.';
+        }
+      });
+
+      // Tabs admin
+      document.querySelectorAll('.admin-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.admin-tab').forEach(t => {
+            t.classList.remove('border-gold', 'text-goldLight');
+            t.classList.add('border-transparent', 'text-cream/60');
+          });
+          tab.classList.add('border-gold', 'text-goldLight');
+          tab.classList.remove('border-transparent', 'text-cream/60');
+          ['participantes', 'exclusiones', 'sorteo', 'supabase'].forEach(id => {
+            document.getElementById('atab-' + id).classList.toggle('hidden', id !== tab.dataset.atab);
+          });
+        });
+      });
+
+      // Agregar participante
+      document.getElementById('add-participant-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('new-p-name').value.trim();
+        const phone = document.getElementById('new-p-phone').value.trim();
+        if (!name) return;
+        const pin4 = genPin4();
+        const id = genId();
+        tempIssuedPins[id] = pin4;
+        appState.participants.push({ id, name, phone, pinHash: await sha256(pin4) });
+        document.getElementById('new-p-name').value = '';
+        document.getElementById('new-p-phone').value = '';
+        saveState();
+        renderAdminDashboard();
+        rebuildInteractables();
+        showToast(`Agregado ${name}. PIN de 4 dígitos listo para enviar por WhatsApp.`, 'success');
+      });
+
+      // Exclusiones bidireccionales
+      document.getElementById('btn-toggle-bidirectional').addEventListener('click', (e) => {
+        bidirectionalExclusions = !bidirectionalExclusions;
+        e.target.textContent = bidirectionalExclusions ? '↔ Ambos sentidos (A ↔ B): ON' : '→ Un solo sentido (A → B): OFF';
+      });
+
+      document.getElementById('add-exclusion-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const gId = document.getElementById('excl-giver').value;
+        const rId = document.getElementById('excl-receiver').value;
+        if (!gId || !rId || gId === rId) return;
+        const add = (a, b) => {
+          if (!appState.exclusions.some(x => x.giverId === a && x.receiverId === b)) {
+            appState.exclusions.push({ giverId: a, receiverId: b });
+          }
+        };
+        add(gId, rId);
+        if (bidirectionalExclusions) add(rId, gId);
+        saveState();
+        renderAdminDashboard();
+        showToast('Exclusión guardada.', 'success');
+      });
+
+      document.getElementById('add-forced-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const gId = document.getElementById('force-giver').value;
+        const rId = document.getElementById('force-receiver').value;
+        if (!gId || !rId || gId === rId) return;
+        appState.forcedAssignments[gId] = rId;
+        saveState();
+        renderAdminDashboard();
+        showToast('Asignación forzada guardada.', 'success');
+      });
+
+      // Sorteo y Reset Total
+      document.getElementById('thinking-seconds-input').addEventListener('change', (e) => {
+        appState.thinkingSeconds = Math.max(1, Math.min(15, Number(e.target.value) || 3));
+        saveState();
+      });
+      document.getElementById('dance-seconds-input').addEventListener('change', (e) => {
+        appState.danceSeconds = Math.max(1, Math.min(20, Number(e.target.value) || 5));
+        saveState();
+      });
+
+      document.getElementById('btn-run-draw').addEventListener('click', async () => {
+        await executeSingleDraw();
+        renderAdminDashboard();
+      });
+
+      document.getElementById('btn-reset-draw').addEventListener('click', () => {
+        document.getElementById('reset-confirm-box').classList.remove('hidden');
+      });
+      document.getElementById('btn-reset-cancel').addEventListener('click', () => {
+        document.getElementById('reset-confirm-box').classList.add('hidden');
+      });
+      document.getElementById('btn-reset-confirm').addEventListener('click', () => {
+        appState.assignments = {};
+        appState.wishlists = {};
+        appState.drawCompleted = false;
+        appState.participants.forEach(p => { p.pinHash = ''; });
+        Object.keys(tempIssuedPins).forEach(k => delete tempIssuedPins[k]);
+        saveState();
+        updateDrawBadge();
+        rebuildInteractables();
+        document.getElementById('reset-confirm-box').classList.add('hidden');
+        renderAdminDashboard();
+        showToast('Reset Total completado. Participantes conservados.', 'info');
+      });
+
+      document.getElementById('btn-copy-sql').addEventListener('click', () => {
+        copyTextFallback(document.getElementById('supabase-sql-code').textContent);
+        showToast('SQL de Supabase copiado.', 'success');
+      });
+
+      // PIN Keypad + Teclado físico (Enter / dígitos / Backspace / Escape)
+      document.getElementById('btn-close-pin').addEventListener('click', closePinModal);
+      document.getElementById('btn-pin-cancel').addEventListener('click', closePinModal);
+      document.getElementById('btn-pin-submit').addEventListener('click', verifyPinAndSequence);
+      document.querySelectorAll('#pin-modal [data-key]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (enteredPin.length < 4) {
+            enteredPin += btn.dataset.key;
+            playTone(380 + Number(btn.dataset.key) * 40, 0.08, 'sine', 0.06);
+            updatePinDots();
+          }
+        });
+      });
+      document.getElementById('btn-pin-clear').addEventListener('click', () => { enteredPin = ''; updatePinDots(); });
+      document.getElementById('btn-pin-back').addEventListener('click', () => { enteredPin = enteredPin.slice(0, -1); updatePinDots(); });
+
+      window.addEventListener('keydown', (e) => {
+        const pinOpen = !document.getElementById('pin-modal').classList.contains('hidden');
+        if (pinOpen) {
+          if (/^[0-9]$/.test(e.key) && enteredPin.length < 4) {
+            enteredPin += e.key;
+            updatePinDots();
+          } else if (e.key === 'Backspace') {
+            enteredPin = enteredPin.slice(0, -1);
+            updatePinDots();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            verifyPinAndSequence();
+          } else if (e.key === 'Escape') {
+            closePinModal();
+          }
+        }
+      });
+
+      // Revelación y Caja de Deseos (cierre automático al guardar/cancelar)
+      document.getElementById('btn-close-reveal').addEventListener('click', closeRevealModal);
+      document.getElementById('btn-cancel-wishes').addEventListener('click', closeRevealModal);
+      document.getElementById('my-wishes-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!activeParticipantId) return;
+        const items = [
+          document.getElementById('my-wish-1').value.trim(),
+          document.getElementById('my-wish-2').value.trim(),
+          document.getElementById('my-wish-3').value.trim()
+        ].filter(Boolean);
+        appState.wishlists[activeParticipantId] = items;
+        saveState();
+        rebuildInteractables();
+        showToast('Tu caja de deseos se apiló al frente del árbol.', 'success');
+        closeRevealModal();
+      });
+
+      // Caja de regalo modal
+      document.getElementById('btn-close-gift-box').addEventListener('click', closeGiftBoxModal);
+      document.getElementById('btn-accept-gift-box').addEventListener('click', closeGiftBoxModal);
+    }
+
+    window.addEventListener('load', async () => {
+      await loadState();
+      subscribeSupabaseRealtime();
+      updateDrawBadge();
+      bindEvents();
+      init3D();
+    });
+  </script>
+</body>
+</html>
