@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Brusito Navideño</title>
+  <title>Santa Claus Seleccionador — Amigo Secreto 3D</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -752,8 +752,48 @@ $$;</pre>
       return String(Math.floor(1000 + Math.random() * 9000));
     }
 
+    const LOCAL_STORAGE_KEY = 'amigoSecreto3D_v1';
+
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+          admin_auth: adminAuth,
+          app_state: appState,
+          saved_at: new Date().toISOString()
+        }));
+      } catch (e) {
+        console.error('localStorage save failed', e);
+      }
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.app_state || !Array.isArray(parsed.app_state.participants)) return null;
+        return parsed;
+      } catch (e) {
+        console.error('localStorage load failed', e);
+        return null;
+      }
+    }
+
+    function applyLoadedState(adminAuthValue, stateValue) {
+      if (adminAuthValue) adminAuth = adminAuthValue;
+      if (stateValue && Array.isArray(stateValue.participants)) {
+        appState = Object.assign(appState, stateValue);
+        if (!appState.issuedPins) appState.issuedPins = {};
+        Object.assign(tempIssuedPins, appState.issuedPins || {});
+        return true;
+      }
+      return false;
+    }
+
     function saveState() {
       lastLocalSaveAt = Date.now();
+      // Siempre respaldar en este navegador para no perder datos si Supabase falla
+      saveLocalBackup();
       if (pendingSaveTimer) clearTimeout(pendingSaveTimer);
       pendingSaveTimer = setTimeout(() => {
         pendingSaveTimer = null;
@@ -763,7 +803,7 @@ $$;</pre>
             if (result && result.missingTable) {
               if (!supabaseTableMissingNotified) {
                 supabaseTableMissingNotified = true;
-                showToast('Crea la tabla app_store en Supabase (pestaña 4. Supabase SQL).', 'error');
+                showToast('Crea la tabla app_store en Supabase (pestaña 4. Supabase SQL). Tus datos siguen guardados en este navegador.', 'error');
               }
             } else {
               supabaseTableMissingNotified = false;
@@ -771,7 +811,7 @@ $$;</pre>
           })
           .catch((err) => {
             console.error(err);
-            showToast('Error al sincronizar con Supabase.', 'error');
+            showToast('No se pudo sincronizar con Supabase. Los datos se guardaron en este navegador.', 'error');
           })
           .finally(() => {
             isSavingToSupabase = false;
@@ -780,39 +820,44 @@ $$;</pre>
     }
 
     async function loadState() {
+      // 1) Intentar Supabase
+      let remoteOk = false;
       try {
         const row = await sbFetchRow();
         if (row) {
-          if (row.admin_auth) adminAuth = row.admin_auth;
-          if (row.app_state && Array.isArray(row.app_state.participants)) {
-            appState = Object.assign(appState, row.app_state);
-            if (!appState.issuedPins) appState.issuedPins = {};
-            Object.assign(tempIssuedPins, appState.issuedPins);
-            return;
+          if (row.admin_auth || (row.app_state && Array.isArray(row.app_state.participants) && row.app_state.participants.length > 0)) {
+            remoteOk = applyLoadedState(row.admin_auth, row.app_state);
+            if (remoteOk) {
+              saveLocalBackup(); // espejo local de lo remoto
+              return;
+            }
           }
         }
       } catch (err) {
         console.error(err);
-        showToast('No se pudo leer Supabase. Verifica la tabla app_store.', 'error');
+        showToast('No se pudo leer Supabase. Intentando respaldo local…', 'error');
       }
 
-      // Participantes iniciales sin exponer PINs en el organizador
-      const names = [
-        { name: 'Papá', phone: '529991111111', pin: '1234' },
-        { name: 'Mamá', phone: '529992222222', pin: '2345' },
-        { name: 'Ana', phone: '529993333333', pin: '3456' },
-        { name: 'Luis', phone: '529994444444', pin: '4567' }
-      ];
-      appState.participants = [];
-      for (const item of names) {
-        appState.participants.push({
-          id: genId(),
-          name: item.name,
-          phone: item.phone,
-          pinHash: await sha256(item.pin)
-        });
+      // 2) Respaldo localStorage
+      const local = loadLocalBackup();
+      if (local && applyLoadedState(local.admin_auth, local.app_state)) {
+        showToast('Datos recuperados del respaldo de este navegador.', 'info');
+        // Reintentar subir a Supabase sin pisar con ejemplos
+        saveState();
+        return;
       }
-      saveState();
+
+      // 3) Sin datos remotos ni locales: empezar vacío
+      appState.participants = [];
+      appState.exclusions = [];
+      appState.forcedAssignments = {};
+      appState.assignments = {};
+      appState.wishlists = {};
+      appState.issuedPins = {};
+      appState.drawCompleted = false;
+      Object.keys(tempIssuedPins).forEach(k => delete tempIssuedPins[k]);
+      saveLocalBackup();
+      showToast('No hay datos guardados. Agrega participantes en Organizador.', 'info');
     }
 
     function updateDrawBadge() {
@@ -2371,7 +2416,7 @@ $$;</pre>
       const pinText = issuedPin
         ? ('Tu PIN de 4 dígitos es: ' + issuedPin)
         : 'Usa el PIN de 4 dígitos que te fue asignado';
-      return '🎄 Hola ' + p.name + ', entra al Brusito Navideño para conocer tu Amigo Secreto: ' + window.location.href + '\n' + pinText;
+      return '🎄 Hola ' + p.name + ', entra al Amigo Secreto 3D: ' + window.location.href + '\n' + pinText;
     }
 
     function syncParticipantDependents() {
