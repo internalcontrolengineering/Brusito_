@@ -376,7 +376,7 @@
           <button data-atab="participantes" type="button" class="admin-tab pb-2.5 px-3 text-xs font-bold border-b-2 border-gold text-goldLight whitespace-nowrap">1. Participantes</button>
           <button data-atab="exclusiones" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">2. Exclusiones y Forzados</button>
           <button data-atab="sorteo" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">3. Sorteo, Tiempos y WhatsApp</button>
-          <button data-atab="supabase" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">4. Supabase SQL</button>
+          <button data-atab="supabase" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">4. Config, Backup y Supabase</button>
         </div>
 
         <div class="p-6 overflow-y-auto custom-scroll flex-1">
@@ -471,6 +471,23 @@
 
           <!-- Supabase SQL -->
           <div id="atab-supabase" class="hidden space-y-4">
+            <div class="glass-subtle rounded-2xl p-4 space-y-3 border border-gold/35">
+              <h4 class="text-sm font-bold text-goldLight">Respaldo JSON (exportar / importar)</h4>
+              <p class="text-xs text-cream/80">
+                Descarga un archivo con participantes, exclusiones, sorteo, PINs emitidos, deseos y credenciales del organizador.
+                Guárdalo en un lugar seguro. Puedes restaurarlo después con Importar.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-export-json" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold to-[#b98c24] text-crimsonDeep font-bold text-xs hover:brightness-110 transition">
+                  ⬇ Exportar JSON
+                </button>
+                <button id="btn-import-json" type="button" class="px-4 py-2.5 rounded-xl bg-pine hover:brightness-110 border border-gold/40 text-cream font-bold text-xs transition">
+                  ⬆ Importar JSON
+                </button>
+                <input id="import-json-file" type="file" accept="application/json,.json" class="hidden" />
+              </div>
+              <p id="import-json-feedback" class="text-xs text-goldLight min-h-[18px]"></p>
+            </div>
             <div class="glass-subtle rounded-2xl p-4 space-y-3 border border-gold/35">
               <h4 class="text-sm font-bold text-goldLight">Cambiar usuario y contraseña del organizador</h4>
               <form id="change-admin-creds-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2478,6 +2495,83 @@ $$;</pre>
       });
     }
 
+    function exportAppJson() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        admin_auth: adminAuth,
+        app_state: JSON.parse(JSON.stringify(appState)),
+        // PINs en claro solo para restaurar WhatsApp del organizador
+        issuedPins: Object.assign({}, appState.issuedPins || {}, tempIssuedPins)
+      };
+      if (!payload.app_state.issuedPins) payload.app_state.issuedPins = {};
+      Object.assign(payload.app_state.issuedPins, payload.issuedPins);
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = 'amigo-secreto-backup-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('JSON exportado. Guárdalo en un lugar seguro.', 'success');
+    }
+
+    function importAppJson(file) {
+      const feedback = document.getElementById('import-json-feedback');
+      if (feedback) feedback.textContent = 'Leyendo archivo…';
+      const reader = new FileReader();
+      reader.onerror = () => {
+        if (feedback) feedback.textContent = 'No se pudo leer el archivo.';
+        showToast('Error al leer el JSON.', 'error');
+      };
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || ''));
+          const state = data.app_state || data.state || data;
+          if (!state || !Array.isArray(state.participants)) {
+            throw new Error('El JSON no tiene app_state.participants');
+          }
+
+          // Restaurar estado de la app
+          appState.participants = state.participants || [];
+          appState.exclusions = state.exclusions || [];
+          appState.forcedAssignments = state.forcedAssignments || {};
+          appState.assignments = state.assignments || {};
+          appState.wishlists = state.wishlists || {};
+          appState.issuedPins = state.issuedPins || data.issuedPins || {};
+          appState.drawCompleted = !!state.drawCompleted;
+          appState.thinkingSeconds = Number(state.thinkingSeconds) || 3;
+          appState.danceSeconds = Number(state.danceSeconds) || 5;
+
+          Object.keys(tempIssuedPins).forEach(k => delete tempIssuedPins[k]);
+          Object.assign(tempIssuedPins, appState.issuedPins);
+
+          if (data.admin_auth && data.admin_auth.username && data.admin_auth.passwordHash) {
+            adminAuth = data.admin_auth;
+          }
+
+          saveState();
+          rebuildInteractables();
+          updateDrawBadge();
+          if (adminLoggedIn) renderAdminDashboard();
+
+          const n = appState.participants.length;
+          const msg = 'Importado: ' + n + ' participante(s)' + (appState.drawCompleted ? ', sorteo incluido.' : '.');
+          if (feedback) feedback.textContent = msg;
+          showToast(msg, 'success');
+        } catch (err) {
+          console.error(err);
+          if (feedback) feedback.textContent = 'JSON inválido: ' + (err.message || err);
+          showToast('JSON inválido o incompleto.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function bindEvents() {
       document.getElementById('btn-sound').addEventListener('click', (e) => {
         soundEnabled = !soundEnabled;
@@ -2682,6 +2776,19 @@ $$;</pre>
       document.getElementById('btn-copy-sql').addEventListener('click', () => {
         copyTextFallback(document.getElementById('supabase-sql-code').textContent);
         showToast('SQL de Supabase copiado.', 'success');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        exportAppJson();
+      });
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        document.getElementById('import-json-file').click();
+      });
+      document.getElementById('import-json-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        importAppJson(file);
       });
 
       // PIN Keypad + Teclado físico (Enter / dígitos / Backspace / Escape)
