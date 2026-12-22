@@ -372,11 +372,13 @@
 
       <!-- Dashboard -->
       <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col overflow-hidden">
-        <div class="px-6 pt-3 flex gap-2 border-b border-gold/20 overflow-x-auto custom-scroll">
-          <button data-atab="participantes" type="button" class="admin-tab pb-2.5 px-3 text-xs font-bold border-b-2 border-gold text-goldLight whitespace-nowrap">1. Participantes</button>
-          <button data-atab="exclusiones" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">2. Exclusiones y Forzados</button>
-          <button data-atab="sorteo" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">3. Sorteo, Tiempos y WhatsApp</button>
-          <button data-atab="supabase" type="button" class="admin-tab pb-2.5 px-3 text-xs font-semibold border-b-2 border-transparent text-cream/60 hover:text-cream whitespace-nowrap">4. Config, Backup y Supabase</button>
+        <div class="px-3 sm:px-6 pt-3 pb-2 sticky top-0 z-10 bg-crimsonDeep/95 border-b border-gold/25">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button data-atab="participantes" type="button" class="admin-tab w-full px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold bg-gold/25 border border-gold text-goldLight">1. Participantes</button>
+            <button data-atab="exclusiones" type="button" class="admin-tab w-full px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-black/30 border border-white/10 text-cream/70 hover:text-cream">2. Exclusiones</button>
+            <button data-atab="sorteo" type="button" class="admin-tab w-full px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-black/30 border border-white/10 text-cream/70 hover:text-cream">3. Sorteo</button>
+            <button data-atab="supabase" type="button" class="admin-tab w-full px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold bg-black/30 border border-white/10 text-cream/70 hover:text-cream">4. Config</button>
+          </div>
         </div>
 
         <div class="p-6 overflow-y-auto custom-scroll flex-1">
@@ -1098,9 +1100,9 @@ $$;</pre>
       ctx.strokeStyle = border;
       ctx.lineWidth = 6;
       ctx.strokeRect(6, 6, 244, 84);
-      ctx.fillStyle = fg;
-      const isBoxTag = fg === '#000000';
-      ctx.font = isBoxTag ? 'bold 48px "Playfair Display", Georgia, serif' : 'bold 34px "Playfair Display", Georgia, serif';
+      const isBoxTag = fg === '#000000' || fg === '#000';
+      ctx.fillStyle = isBoxTag ? '#000000' : fg;
+      ctx.font = isBoxTag ? 'bold 42px "Playfair Display", Georgia, serif' : 'bold 34px "Playfair Display", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(text || '').slice(0, 14), 128, 50);
@@ -1144,12 +1146,35 @@ $$;</pre>
         controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(defaultCamLook);
         controls.enableDamping = true;
-        controls.dampingFactor = 0.06;
-        controls.minDistance = 2.6;
-        controls.maxDistance = 18;
-        controls.maxPolarAngle = Math.PI / 2 - 0.04;
-        controls.minPolarAngle = 0.22;
+        controls.dampingFactor = 0.05;
+        // En PC el zoom lo hace el handler de wheel (suave y continuo).
+        // En táctil se deja OrbitControls para pellizcar.
+        controls.enableZoom = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+        controls.zoomSpeed = 0.45;
+        controls.minDistance = 3.5;
+        controls.maxDistance = 20;
+        controls.maxPolarAngle = Math.PI / 2.02;
+        controls.minPolarAngle = 0.2;
+        controls.enablePan = true;
+        controls.screenSpacePanning = false;
         controls.update();
+
+        // Zoom manual suave (rueda): evita saltos y no pelea con la animación de Santa
+        renderer.domElement.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          cameraTargetPos = null;
+          cameraTargetLook = null;
+          controls.enabled = true;
+          const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+          const dist = offset.length();
+          // deltaY > 0 = alejar, < 0 = acercar — pasos pequeños y continuos
+          const factor = Math.exp(e.deltaY * 0.0012);
+          let newDist = dist * factor;
+          newDist = Math.max(controls.minDistance, Math.min(controls.maxDistance, newDist));
+          offset.setLength(newDist);
+          camera.position.copy(controls.target).add(offset);
+          controls.update();
+        }, { passive: false });
 
         scene.add(new THREE.AmbientLight('#ffe9cf', 0.72));
         const keyLight = new THREE.DirectionalLight('#fff4e0', 1.25);
@@ -1222,6 +1247,7 @@ $$;</pre>
           downY = e.clientY;
           cameraTargetPos = null;
           cameraTargetLook = null;
+          controls.enabled = true;
         });
 
         renderer.domElement.addEventListener('pointerup', (e) => {
@@ -1970,11 +1996,13 @@ $$;</pre>
         gGroup.add(r1, r2);
 
         const tag = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.68, 0.26),
-          new THREE.MeshBasicMaterial({ map: createLabelTexture(p.name, '#fff7e0', '#5c1219', '#dfb443'), side: THREE.DoubleSide })
+          new THREE.PlaneGeometry(0.72, 0.28),
+          new THREE.MeshBasicMaterial({
+            map: createLabelTexture(p.name, '#ffffff', '#000000', '#dfb443'),
+            side: THREE.DoubleSide
+          })
         );
-        tag.material.map = createLabelTexture(p.name, '#fff7e0', '#000000', '#dfb443');
-        tag.scale.set(1.16, 1.38, 1);
+        tag.scale.set(1.2, 1.4, 1);
         tag.position.set(0, 0.24, boxSize / 2 + 0.045);
         gGroup.add(tag);
 
@@ -2073,11 +2101,22 @@ $$;</pre>
       if (celebrateTimer > 0) celebrateTimer = Math.max(0, celebrateTimer - dt);
 
       if (cameraTargetPos && cameraTargetLook) {
-        camera.position.lerp(cameraTargetPos, 0.06);
-        controls.target.lerp(cameraTargetLook, 0.06);
+        controls.enabled = false;
+        camera.position.lerp(cameraTargetPos, 0.1);
+        controls.target.lerp(cameraTargetLook, 0.1);
+        if (camera.position.distanceTo(cameraTargetPos) < 0.08) {
+          camera.position.copy(cameraTargetPos);
+          controls.target.copy(cameraTargetLook);
+          cameraTargetPos = null;
+          cameraTargetLook = null;
+          controls.enabled = true;
+          controls.update();
+        }
+      } else if (!controls.enabled) {
+        controls.enabled = true;
       }
 
-      controls.update();
+      if (controls.enabled) controls.update();
       renderer.render(scene, camera);
     }
 
@@ -2672,11 +2711,11 @@ $$;</pre>
       document.querySelectorAll('.admin-tab').forEach(tab => {
         tab.addEventListener('click', () => {
           document.querySelectorAll('.admin-tab').forEach(t => {
-            t.classList.remove('border-gold', 'text-goldLight');
-            t.classList.add('border-transparent', 'text-cream/60');
+            t.classList.remove('bg-gold/25', 'border-gold', 'text-goldLight', 'font-bold');
+            t.classList.add('bg-black/30', 'border-white/10', 'text-cream/70', 'font-semibold');
           });
-          tab.classList.add('border-gold', 'text-goldLight');
-          tab.classList.remove('border-transparent', 'text-cream/60');
+          tab.classList.add('bg-gold/25', 'border-gold', 'text-goldLight', 'font-bold');
+          tab.classList.remove('bg-black/30', 'border-white/10', 'text-cream/70', 'font-semibold');
           ['participantes', 'exclusiones', 'sorteo', 'supabase'].forEach(id => {
             document.getElementById('atab-' + id).classList.toggle('hidden', id !== tab.dataset.atab);
           });
